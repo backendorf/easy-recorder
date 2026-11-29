@@ -63,6 +63,26 @@ async function autoModels(key) {
   return autoCache.models;
 }
 
+// O que cada modelo aceitou da última vez (fica no navegador): evita repetir o mesmo erro em todo bloco.
+const CFG_KEY = 'easy-recorder:gemini-cfg';
+function loadCfg(model) {
+  try {
+    return JSON.parse(localStorage.getItem(CFG_KEY) || '{}')[model] || null;
+  } catch {
+    return null;
+  }
+}
+function saveCfg(model, cfg) {
+  try {
+    const all = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
+    if (JSON.stringify(all[model]) === JSON.stringify(cfg)) return;
+    all[model] = cfg;
+    localStorage.setItem(CFG_KEY, JSON.stringify(all));
+  } catch {
+    /* sem armazenamento: só não lembra */
+  }
+}
+
 // Espera o Gemini responder; só aborta se passar de 5 min (aí sim conta como falha). Nunca reenvia com pedido pendente.
 const TIMEOUT = 300000;
 
@@ -75,18 +95,23 @@ async function generateJson(key, chosen, parts, generationConfig, onEvent = () =
   for (const [mi, model] of models.entries()) {
     if (mi > 0) onEvent({ type: 'fallback', model });
     // Opções que podem ser tiradas se o modelo recusar (400).
+    // "Pensar" desligado/mínimo deixa bem mais rápido. Cada modelo aceita uma coisa: a 2.x usa thinkingBudget 0,
+    // a 3.x usa thinkingLevel ("minimal" em alguns, só "low" em outros). Tenta em ordem e lembra o que funcionou.
+    const levels = !/flash/i.test(model) ? [] : modelVersion(model) >= 3 ? ['minimal', 'low'] : ['budget0'];
+    const saved = loadCfg(model);
     const opts = {
-      thinking: /flash/i.test(model),
-      mime: true,
-      temperature: 'temperature' in generationConfig,
+      thinkingIdx: saved ? levels.indexOf(saved.thinking) : 0, // -1 = sem thinkingConfig
+      mime: saved ? saved.mime : true,
+      temperature: saved ? saved.temperature && 'temperature' in generationConfig : 'temperature' in generationConfig,
     };
+    if (opts.thinkingIdx >= levels.length) opts.thinkingIdx = -1;
     for (let attempt = 0; ; ) {
       if (signal?.aborted) throw new Error('cancelado');
       const config = { ...generationConfig };
       if (!opts.temperature) delete config.temperature;
       if (opts.mime) config.responseMimeType = json ? 'application/json' : 'text/plain';
-      // Família 3.x usa thinkingLevel; a 2.x usava thinkingBudget (0 = sem pensar). Mandar o errado dá 400.
-      if (opts.thinking) config.thinkingConfig = modelVersion(model) >= 3 ? { thinkingLevel: 'minimal' } : { thinkingBudget: 0 };
+      const level = levels[opts.thinkingIdx];
+      if (level) config.thinkingConfig = level === 'budget0' ? { thinkingBudget: 0 } : { thinkingLevel: level };
       const ctrl = new AbortController();
       const onAbort = () => ctrl.abort();
       signal?.addEventListener('abort', onAbort);
@@ -113,6 +138,7 @@ async function generateJson(key, chosen, parts, generationConfig, onEvent = () =
       if (r.ok) {
         const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
         usedModel.last = model;
+        saveCfg(model, { thinking: level || 'none', mime: opts.mime, temperature: opts.temperature });
         if (!json) return text;
         try {
           return JSON.parse(text.replace(/^```(?:json)?|```$/g, '').trim());
@@ -124,7 +150,13 @@ async function generateJson(key, chosen, parts, generationConfig, onEvent = () =
       last = new Error(`${msg} (modelo ${model})`);
       if (r.status === 404 || r.status === 403) break; // modelo indisponível para a chave: próximo
       if (r.status === 400) {
-        const drop = ['thinking', 'mime', 'temperature'].find((k) => opts[k]);
+        // Erro de "pensar": tenta o próximo nível (minimal → low → sem). Outro 400: tira opções uma a uma.
+        if (opts.thinkingIdx >= 0) {
+          opts.thinkingIdx = opts.thinkingIdx + 1 < levels.length && /think/i.test(msg) ? opts.thinkingIdx + 1 : -1;
+          console.info(`Gemini: tentando ${model} com pensar = ${levels[opts.thinkingIdx] || 'padrão'}`);
+          continue;
+        }
+        const drop = ['mime', 'temperature'].find((k) => opts[k]);
         if (drop) {
           opts[drop] = false;
           console.info(`Gemini: tentando ${model} sem "${drop}"`);
