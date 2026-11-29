@@ -86,3 +86,27 @@ console.log('ok: blocos');
   ]);
 }
 console.log('ok: formato compacto');
+
+// Alinhamento: tempos do Gemini errados (até ±0,4 s, com deriva) voltam para a fala real.
+{
+  const { alignWords, energyDb, voiceThreshold, sanitizeTimes } = await import('../src/js/transcribe.js');
+  const SR = 16000;
+  // Fala real: "oi" 0,50–0,80 · pausa · "né" 1,40–1,65 · pausa · "pessoal" 2,30–3,00 · pausa · "tipo" 3,60–3,90
+  const truth = [['oi', 500, 800], ['né', 1400, 1650], ['pessoal', 2300, 3000], ['tipo', 3600, 3900]];
+  const a = new Float32Array(SR * 4.5).map(() => (Math.random() - 0.5) * 0.002);
+  for (const [, s, e] of truth) for (let i = (s * SR) / 1000; i < (e * SR) / 1000; i++) a[i] = Math.sin(i / 9) * 0.3;
+  const db = energyDb(a);
+  const gem = [
+    { text: 'oi', start: 0.2, end: 0.55 }, { text: 'né', start: 1.0, end: 1.3, filler: true },
+    { text: 'pessoal', start: 2.6, end: 3.3 }, { text: 'tipo', start: 4.0, end: 4.4 },
+  ];
+  const ws = alignWords(sanitizeTimes(gem, 4500), db, 0, 4500, voiceThreshold(db));
+  ws.forEach((w, i) => {
+    const [, s, e] = truth[i];
+    assert.ok(Math.abs(w.start - s) <= 40 && Math.abs(w.end - e) <= 40, `${w.text}: ${w.start}-${w.end} (real ${s}-${e})`);
+  });
+  // sanitizeTimes: tempos além do bloco são encolhidos; fora de ordem viram crescentes.
+  const sz = sanitizeTimes([{ text: 'a', start: 5, end: 10 }, { text: 'b', start: 20, end: 30 }], 15000);
+  assert.ok(sz[1].end <= 15000 && sz[0].start < sz[1].start, JSON.stringify(sz));
+}
+console.log('ok: alinhamento com o áudio');

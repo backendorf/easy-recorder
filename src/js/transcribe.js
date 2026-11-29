@@ -134,9 +134,9 @@ export async function transcribe(blob, onStatus = () => {}, { key, model = '', f
   const dur = Math.round(duration * 1000);
   const db = energyDb(audio);
 
-  // Blocos de ~30 s (≈1 MB de WAV cada), enviados 4 por vez; os tempos voltam relativos ao bloco.
+  // Blocos de ~15 s (≈0,5 MB de WAV cada), enviados 4 por vez; os tempos voltam relativos ao bloco.
   // Blocos já transcritos ficam guardados: se der erro no meio, "Transcrever" de novo só faz os que faltam.
-  const pts = splitPoints(db, dur, 30000, 3000); // blocos de ~30 s: respostas rápidas
+  const pts = splitPoints(db, dur, 15000, 2000); // blocos de ~15 s: menos erro de tempo e respostas rápidas
   const blocks = pts.slice(0, -1).map((a, i) => ({ a, b: pts[i + 1] })).filter(({ a, b }) => b - a >= 300); // sem blocos vazios
   const cacheKey = `${blob.size}|${dur}|${fillers}`;
   if (cache.key !== cacheKey) Object.assign(cache, { key: cacheKey, blocks: {} });
@@ -169,23 +169,20 @@ export async function transcribe(blob, onStatus = () => {}, { key, model = '', f
       } finally {
         active--;
       }
-      results[k] = got
-        .map((w) => {
-          const start = Math.round(a + Math.max(0, Number(w.start) || 0) * 1000);
-          const end = Math.round(a + Math.max(0, Number(w.end) || 0) * 1000);
-          return { text: String(w.text).trim(), start: Math.min(start, b), end: Math.min(Math.max(end, start), b), fil: !!w.filler };
-        })
-        .filter((w) => w.text);
+      // Tempos do Gemini são só aproximados: limpa (relativos ao bloco, em ordem, dentro do bloco)
+      // e realinha cada palavra com os trechos de fala medidos no próprio áudio.
+      results[k] = alignWords(sanitizeTimes(got, b - a).map((w) => ({ ...w, start: a + w.start, end: a + w.end })), db, a, b, voiceThreshold(db));
       cache.blocks[`${a}-${b}`] = results[k];
       done += 1;
       status({ note: null });
     }
   };
   await Promise.all([worker(), worker(), worker(), worker()].slice(0, blocks.length));
-  const words = results.flat().map((w) => ({ ...w, end: Math.max(w.start, Math.min(w.end, w.start + 2000, dur)) }));
+  // Ajuste fino: cada borda vai para o ponto mais baixo de volume a até 80 ms (entre sílabas/palavras).
+  const words = results.flat().map((w) => ({ ...w, ...snapEdges(w.start, w.end, db, { before: 80, after: 80 }) }));
 
   // Bordas no silêncio mais próximo (palavras e hesitações), para o corte cair no tempo certo.
-  const all = [...words, ...hesitations(audio, words, dur)].map((w) => ({ ...w, ...snapEdges(w.start, w.end, db) }));
+  const all = [...words, ...hesitations(audio, words, dur).map((w) => ({ ...w, ...snapEdges(w.start, w.end, db) }))];
   // Picos para desenhar a onda: 100 por segundo (um a cada 10 ms).
   const peaks = new Float32Array(Math.ceil(audio.length / 160));
   for (let i = 0; i < peaks.length; i++) {
@@ -199,6 +196,95 @@ const cache = { key: '', blocks: {} };
 
 // Trechos com voz onde a transcrição não escreveu nada (entre palavras): quase sempre "éee", "hmmm", "aaa".
 // Mede o volume em blocos de 20 ms; voz = bem acima do ruído de fundo.
+// Limiar de voz para os quadros de 10 ms (mesma regra das hesitações).
+export function voiceThreshold(db) {
+  const sorted = [...db].sort((x, y) => x - y);
+  if (!sorted.length) return -50;
+  const floor = sorted[Math.floor(sorted.length * 0.05)];
+  return Math.max(floor + 6, Math.min(floor + 12, sorted[Math.floor(sorted.length * 0.9)] - 12));
+}
+
+/** Palavras do Gemini de um bloco (segundos, relativos) → ms, em ordem e dentro do bloco. Escala se ele "esticou" o tempo. */
+export function sanitizeTimes(raw, blockMs) {
+  let ws = raw
+    .map((w) => ({ text: String(w.text || '').trim(), start: Math.max(0, Number(w.start) || 0) * 1000, end: Math.max(0, Number(w.end) || 0) * 1000, fil: !!w.filler }))
+    .filter((w) => w.text);
+  if (!ws.length) return ws;
+  const maxEnd = Math.max(...ws.map((w) => Math.max(w.start, w.end)));
+  const k = maxEnd > blockMs * 1.05 ? blockMs / maxEnd : 1; // tempos além do bloco: encolhe tudo na mesma proporção
+  let t = 0;
+  ws = ws.map((w) => {
+    const start = Math.min(blockMs, Math.max(t, w.start * k));
+    const end = Math.min(blockMs, Math.max(start, w.end * k));
+    t = start;
+    return { ...w, start: Math.round(start), end: Math.round(end) };
+  });
+  return ws;
+}
+
+/**
+ * Realinha as palavras com a fala medida no áudio (bloco [a, b] em ms).
+ * 1) acha os trechos com voz (quadros de 10 ms acima do limiar; pausas < 120 ms não separam);
+ * 2) cada palavra vai para o trecho mais perto do tempo que o Gemini deu (mantendo a ordem);
+ * 3) dentro de cada trecho, as palavras dividem o tempo proporcionalmente ao tamanho delas.
+ * Assim um erro de tempo do Gemini não vira corte em cima de outra palavra.
+ */
+export function alignWords(words, db, a, b, thr) {
+  if (!words.length) return words;
+  const i0 = Math.max(0, Math.floor(a / 10));
+  const i1 = Math.min(db.length, Math.ceil(b / 10));
+  const segs = [];
+  let run = null;
+  let quiet = 0;
+  for (let i = i0; i < i1; i++) {
+    if (db[i] > thr) {
+      if (run === null) run = i;
+      quiet = 0;
+    } else if (run !== null && ++quiet > 12) {
+      segs.push([run * 10, (i - quiet + 1) * 10]);
+      run = null;
+      quiet = 0;
+    }
+  }
+  if (run !== null) segs.push([run * 10, (i1 - quiet) * 10]);
+  const speech = segs.filter(([s, e]) => e - s >= 60);
+  if (!speech.length) return words;
+  // Palavra → trecho mais perto do meio dela (nunca volta para um trecho anterior ao da palavra anterior).
+  let last = 0;
+  const pick = words.map((w) => {
+    const mid = (w.start + w.end) / 2;
+    let best = last;
+    let bestD = Infinity;
+    for (let j = last; j < speech.length; j++) {
+      const [s, e] = speech[j];
+      const d = mid < s ? s - mid : mid > e ? mid - e : 0;
+      if (d < bestD) {
+        bestD = d;
+        best = j;
+      }
+      if (s > mid + 2000) break;
+    }
+    last = best;
+    return best;
+  });
+  const out = words.map((w) => ({ ...w }));
+  for (let j = 0; j < speech.length; j++) {
+    const idx = pick.map((p, i) => (p === j ? i : -1)).filter((i) => i >= 0);
+    if (!idx.length) continue;
+    const [s, e] = speech[j];
+    const weight = (w) => Math.max(1, norm(w.text).replace(/\s/g, '').length);
+    const total = idx.reduce((acc, i) => acc + weight(out[i]), 0);
+    let t = s;
+    for (const i of idx) {
+      const d = ((e - s) * weight(out[i])) / total;
+      out[i].start = Math.round(t);
+      out[i].end = Math.round(t + d);
+      t += d;
+    }
+  }
+  return out;
+}
+
 // Volume em dB a cada 10 ms (janela de 20 ms).
 export function energyDb(audio, SR = 16000) {
   const F = 320;
