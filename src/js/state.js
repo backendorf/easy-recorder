@@ -37,6 +37,19 @@ export const state = {
   hlFormat: 'desktop', // desktop | mobile // sensibilidade: low | medium | high
   hlStatus: 'idle', // idle | working | ready | none
   hlProgress: 0,
+  tr: { status: 'idle', phase: '', progress: 0, source: '', words: [], duration: 0 }, // transcrição (idle | working | done)
+  clean: null, // { url, name } do vídeo sem vícios
+  cleanStatus: 'idle', // idle | working
+  cleanProgress: 0,
+  cleanPhase: '', // load (baixando o ffmpeg) | cut
+  fillers: 'né, tipo, tipo assim, hum, hm, hmm, hã, ãh, ahn, ah, eh, uh, uhm, aham, então né', // lista de vícios (editável)
+  studioStep: 1, // etapa do Estúdio: 1 Mídia, 2 Vícios, 3 Juntar e formatos, 4 Publicar
+  aiKey: '',
+  aiModel: '', // '' = automático (gemini-flash-latest)
+  aiModels: [], // modelos que a chave pode usar
+  aiModelsStatus: 'idle', // idle | loading | ok | error // chave da API do Gemini (só neste navegador)
+  ai: { status: 'idle', title: '', description: '' }, // idle | working | done
+  imports: [], // vídeos importados no Estúdio: { key, label, url, name }
   mergeOrder: [], // chaves das saídas marcadas para juntar, na ordem do clique
   merged: null, // { url, name } do vídeo juntado
   mergeStatus: 'idle', // idle | working
@@ -46,7 +59,7 @@ export const state = {
 };
 
 const transitions = {
-  configurando: ['contagem'],
+  configurando: ['contagem', 'finalizado'], // finalizado direto = abrir o Estúdio sem gravar
   contagem: ['gravando', 'configurando'],
   gravando: ['pausado', 'finalizado'],
   pausado: ['gravando', 'finalizado'],

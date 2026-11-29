@@ -29,12 +29,21 @@
     #settings section > div:not([hidden]),
     #hl-panel:not([hidden]),
     #merge-panel:not([hidden]),
+    #tr-panel:not([hidden]),
+    #media-panel:not([hidden]),
+    #ai-panel:not([hidden]),
+    #studio-steps:not([hidden]),
     #empty:not([hidden]),
     #result:not([hidden]),
     #banner:not([hidden]),
     #toasts > * { animation: fade-in .22s cubic-bezier(.2,.8,.2,1); }
     #countdown:not([hidden]) { animation: fade-in .2s ease-out; }
     #countdown-num.pop { animation: pop .45s cubic-bezier(.2,.8,.2,1); }
+    .step-pill { display: flex; align-items: center; gap: .375rem; height: 2rem; padding: 0 .75rem; border-radius: 9999px; color: #a1a1aa; transition: background .15s, color .15s; }
+    .step-pill:hover { background: rgb(255 255 255 / .08); color: #e4e4e7; }
+    .step-pill > span { display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 9999px; font-size: 10px; font-weight: 600; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); }
+    .step-pill[aria-current="step"] { background: #fff; color: #18181b; font-weight: 500; }
+    .step-pill[aria-current="step"] > span { background: #18181b; color: #fff; box-shadow: none; }
     #dock { transition: width .25s ease; }
     #settings {
       opacity: 0; transform: translateY(8px) scale(.98);
@@ -129,15 +138,49 @@
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>
       </button>
       <button id="btn-cancel" hidden class="pill text-zinc-300 hover:bg-white/10">Cancelar</button>
+      <button id="btn-studio" class="pill ml-1 text-zinc-200 hover:bg-white/10" title="Abrir o Estúdio sem gravar (para editar vídeos do computador)">
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/></svg> Estúdio
+      </button>
       <button id="btn-record" class="pill ml-1 bg-rose-500 text-white hover:bg-rose-400">
         <span class="size-2.5 rounded-full bg-white"></span> Gravar
       </button>
       <button id="btn-stop" hidden class="pill ml-1 bg-rose-500 text-white hover:bg-rose-400">
         <span class="size-2.5 rounded-[3px] bg-white"></span> Parar
       </button>
+      <!-- Estúdio: a área final, onde ficam as saídas e as ferramentas de edição -->
+      <span id="studio-tag" hidden class="flex items-center gap-1.5 pl-2 pr-1 text-sm font-semibold text-zinc-200">
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/></svg> Estúdio
+      </span>
       <!-- Saídas: cada uma com preview (▶) e download (↓) -->
       <div id="outputs" hidden class="flex flex-wrap items-center gap-1.5"></div>
       <button id="btn-new" hidden class="pill text-zinc-300 hover:bg-white/10">Nova gravação</button>
+    </div>
+
+    <!-- Estúdio em etapas: indicador + Voltar/Avançar (cada etapa pode ser pulada) -->
+    <nav id="studio-steps" hidden class="flex w-full max-w-3xl items-center gap-2" aria-label="Etapas do Estúdio">
+      <button id="step-prev" class="h-8 rounded-full px-3 text-xs font-medium text-zinc-300 ring-1 ring-white/10 hover:bg-white/10 disabled:opacity-30">← Voltar</button>
+      <ol class="flex flex-1 items-center justify-center gap-1 text-xs">
+        <li><button data-step="1" class="step-pill"><span>1</span> Mídia</button></li>
+        <li class="h-px w-4 bg-white/10"></li>
+        <li><button data-step="2" class="step-pill"><span>2</span> Vícios de linguagem</button></li>
+        <li class="h-px w-4 bg-white/10"></li>
+        <li><button data-step="3" class="step-pill"><span>3</span> Juntar e formatos</button></li>
+        <li class="h-px w-4 bg-white/10"></li>
+        <li><button data-step="4" class="step-pill"><span>4</span> Publicar</button></li>
+      </ol>
+      <button id="step-next" class="h-8 rounded-full bg-white px-3 text-xs font-medium text-zinc-900 hover:bg-zinc-200 disabled:opacity-30">Avançar →</button>
+    </nav>
+
+    <!-- Etapa 1: Mídia -->
+    <div id="media-panel" hidden class="flex w-full max-w-3xl flex-wrap items-center gap-3 rounded-2xl bg-zinc-900 p-3 text-xs text-zinc-400 ring-1 ring-white/10">
+      <span class="flex items-center gap-1.5 text-sm font-semibold text-zinc-100">
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg> Mídia
+      </span>
+      <span id="media-hint" class="flex-1">Seus vídeos ficam na barra acima: ▶ mostra no player, ↓ baixa. Traga outros vídeos do computador para editar junto.</span>
+      <label id="btn-import" class="flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 font-medium text-zinc-200 ring-1 ring-white/15 transition hover:bg-white/10" title="Trazer vídeos do computador para o Estúdio">
+        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15V4m0 0-4 4m4-4 4 4M5 20h14"/></svg> Importar vídeo
+        <input id="import-file" type="file" accept="video/*" multiple class="hidden">
+      </label>
     </div>
 
     <!-- Highlights (tela final) -->
@@ -169,10 +212,88 @@
       <span>Marque a bolinha de cada vídeo na ordem que quer juntar</span>
       <button id="btn-merge" class="h-8 rounded-full bg-white px-3.5 font-medium text-zinc-900 transition hover:bg-zinc-200 disabled:opacity-40"><span id="merge-label">Juntar</span></button>
     </div>
+    <!-- Transcrição e corte de vícios de linguagem (Estúdio): 1 Transcrever → 2 Revisar → 3 Cortar -->
+    <div id="tr-panel" hidden class="flex w-full max-w-3xl flex-col gap-3 rounded-2xl bg-zinc-900 p-3 text-xs text-zinc-400 ring-1 ring-white/10">
+      <!-- Cabeçalho: título, vídeo de origem e ajustes da lista -->
+      <div class="flex items-center gap-2">
+        <span class="flex items-center gap-1.5 text-sm font-semibold text-zinc-100">
+          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/></svg> Vícios de linguagem
+        </span>
+        <span id="tr-source" class="truncate text-zinc-500"></span>
+        <details id="tr-settings" class="relative ml-auto">
+          <summary class="flex h-7 cursor-pointer list-none items-center gap-1 rounded-full px-2.5 text-zinc-300 ring-1 ring-white/10 hover:bg-white/10" title="Editar a lista de vícios">
+            <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg> Seus vícios
+          </summary>
+          <div class="absolute right-0 z-20 mt-2 w-80 rounded-xl bg-zinc-800 p-3 shadow-xl ring-1 ring-white/10">
+            <p class="mb-2 text-zinc-300">Palavras que o app deve sugerir. Separe por vírgula; expressões como "tipo assim" também valem.</p>
+            <input id="tr-fillers" type="text" spellcheck="false" class="h-8 w-full rounded-lg bg-black/30 px-3 text-zinc-200 ring-1 ring-white/10 outline-none focus:ring-white/30">
+            <p class="mt-2 text-zinc-500">"éee", "hmmm", "aaa" e sons arrastados são detectados sozinhos.</p>
+          </div>
+        </details>
+      </div>
+
+      <!-- Passo 1: transcrever -->
+      <div id="tr-step1" class="flex flex-col items-center gap-2 py-2 text-center">
+        <p id="tr-hint" class="text-zinc-400">Transcreve o vídeo que está no player com o Gemini (sua chave, na etapa 4) e sugere os vícios para você revisar. Nada é cortado sem você escolher.<br><span class="text-zinc-500">O áudio do vídeo é enviado ao Google para a transcrição.</span></p>
+        <button id="btn-transcribe" class="h-9 rounded-full bg-white px-4 text-sm font-medium text-zinc-900 transition hover:bg-zinc-200 disabled:opacity-60"><span id="tr-label" class="tabular-nums">Transcrever</span></button>
+        <button id="btn-tr-cancel" hidden class="text-zinc-500 underline-offset-2 hover:text-zinc-300 hover:underline">Cancelar</button>
+      </div>
+
+      <!-- Passo 2: revisar sugestões -->
+      <div id="tr-review" hidden class="flex flex-col gap-2">
+        <div id="tr-chips" class="flex flex-wrap items-center gap-1.5"></div>
+        <div id="tr-wave" class="h-[72px] overflow-hidden rounded-xl bg-black/30 text-zinc-500" title="Arraste na onda para marcar um trecho; arraste as bordas para ajustar"></div>
+        <div id="tr-text" class="max-h-44 overflow-y-auto rounded-xl bg-black/30 px-3 py-2 text-sm leading-relaxed text-zinc-300"></div>
+        <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-500">
+          <span class="flex items-center gap-1"><span class="size-2.5 rounded-sm bg-amber-400/60"></span> sugerido</span>
+          <span class="flex items-center gap-1"><span class="size-2.5 rounded-sm bg-rose-500"></span> vai sair</span>
+          <span>Clique em qualquer palavra para incluir ou tirar. Na onda, arraste as bordas de um trecho para ajustar ou arraste num ponto vazio para criar um corte.</span>
+        </p>
+      </div>
+
+      <!-- Passo 3: cortar -->
+      <div id="tr-step3" hidden class="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+        <span id="tr-summary" class="text-zinc-300"></span>
+        <button id="btn-retranscribe" class="text-zinc-500 underline-offset-2 hover:text-zinc-300 hover:underline">Transcrever de novo</button>
+        <button id="btn-clean" class="ml-auto h-9 rounded-full bg-rose-500 px-4 text-sm font-medium text-white transition hover:bg-rose-400 disabled:bg-white/10 disabled:text-zinc-500"><span id="clean-label" class="tabular-nums">Cortar</span></button>
+      </div>
+    </div>
+
+    <!-- Etapa 4: Publicar (título e descrição com Gemini) -->
+    <div id="ai-panel" hidden class="flex w-full max-w-3xl flex-col gap-3 rounded-2xl bg-zinc-900 p-3 text-xs text-zinc-400 ring-1 ring-white/10">
+      <div class="flex items-center gap-2">
+        <span class="flex items-center gap-1.5 text-sm font-semibold text-zinc-100">
+          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg> Título e descrição
+        </span>
+        <span class="text-zinc-500">com IA do Gemini, a partir da transcrição</span>
+        <details id="ai-settings" class="relative ml-auto">
+          <summary class="flex h-7 cursor-pointer list-none items-center gap-1 rounded-full px-2.5 text-zinc-300 ring-1 ring-white/10 hover:bg-white/10">Chave do Gemini</summary>
+          <div class="absolute right-0 z-20 mt-2 w-80 rounded-xl bg-zinc-800 p-3 shadow-xl ring-1 ring-white/10">
+            <p class="mb-2 text-zinc-300">Cole sua chave da API do Gemini. Ela fica salva só neste navegador.</p>
+            <input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza..." class="h-8 w-full rounded-lg bg-black/30 px-3 text-zinc-200 ring-1 ring-white/10 outline-none focus:ring-white/30">
+            <label class="mt-3 flex flex-col gap-1 text-zinc-300">Modelo
+              <select id="ai-model" class="h-8 rounded-lg bg-black/30 px-2 text-zinc-200 ring-1 ring-white/10 outline-none focus:ring-white/30"></select>
+            </label>
+            <p id="ai-model-hint" class="mt-1 text-zinc-500"></p>
+            <p class="mt-2 text-zinc-500">Crie uma grátis em aistudio.google.com. A mesma chave e o mesmo modelo servem para a transcrição (o áudio vai ao Google) e para o título e a descrição (só o texto).</p>
+          </div>
+        </details>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="ai-hint" class="flex-1"></span>
+        <button id="btn-ai" class="h-9 rounded-full bg-white px-4 text-sm font-medium text-zinc-900 transition hover:bg-zinc-200 disabled:opacity-50"><span id="ai-label">Sugerir título e descrição</span></button>
+      </div>
+      <div id="ai-result" hidden class="flex flex-col gap-2">
+        <label class="flex flex-col gap-1"><span class="flex items-center justify-between font-medium text-zinc-300">Título <button data-copy="ai-title" class="text-zinc-500 hover:text-zinc-200">Copiar</button></span>
+          <input id="ai-title" class="h-9 rounded-lg bg-black/30 px-3 text-sm text-zinc-100 ring-1 ring-white/10 outline-none focus:ring-white/30"></label>
+        <label class="flex flex-col gap-1"><span class="flex items-center justify-between font-medium text-zinc-300">Descrição <button data-copy="ai-desc" class="text-zinc-500 hover:text-zinc-200">Copiar</button></span>
+          <textarea id="ai-desc" rows="6" class="rounded-lg bg-black/30 px-3 py-2 text-sm leading-relaxed text-zinc-100 ring-1 ring-white/10 outline-none focus:ring-white/30"></textarea></label>
+      </div>
+    </div>
 
     <p class="flex items-center gap-1.5 text-xs text-zinc-600">
       <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-      Nada sai do seu navegador
+      Grava e edita no seu navegador; só a transcrição e o título usam o Gemini
     </p>
   </div>
 
@@ -324,6 +445,19 @@ const state = {
   hlFormat: 'desktop', // desktop | mobile // sensibilidade: low | medium | high
   hlStatus: 'idle', // idle | working | ready | none
   hlProgress: 0,
+  tr: { status: 'idle', phase: '', progress: 0, source: '', words: [], duration: 0 }, // transcrição (idle | working | done)
+  clean: null, // { url, name } do vídeo sem vícios
+  cleanStatus: 'idle', // idle | working
+  cleanProgress: 0,
+  cleanPhase: '', // load (baixando o ffmpeg) | cut
+  fillers: 'né, tipo, tipo assim, hum, hm, hmm, hã, ãh, ahn, ah, eh, uh, uhm, aham, então né', // lista de vícios (editável)
+  studioStep: 1, // etapa do Estúdio: 1 Mídia, 2 Vícios, 3 Juntar e formatos, 4 Publicar
+  aiKey: '',
+  aiModel: '', // '' = automático (gemini-flash-latest)
+  aiModels: [], // modelos que a chave pode usar
+  aiModelsStatus: 'idle', // idle | loading | ok | error // chave da API do Gemini (só neste navegador)
+  ai: { status: 'idle', title: '', description: '' }, // idle | working | done
+  imports: [], // vídeos importados no Estúdio: { key, label, url, name }
   mergeOrder: [], // chaves das saídas marcadas para juntar, na ordem do clique
   merged: null, // { url, name } do vídeo juntado
   mergeStatus: 'idle', // idle | working
@@ -333,7 +467,7 @@ const state = {
 };
 
 const transitions = {
-  configurando: ['contagem'],
+  configurando: ['contagem', 'finalizado'], // finalizado direto = abrir o Estúdio sem gravar
   contagem: ['gravando', 'configurando'],
   gravando: ['pausado', 'finalizado'],
   pausado: ['gravando', 'finalizado'],
@@ -1178,7 +1312,7 @@ function findHighlights(
 const once = (el, ev) => new Promise((resolve) => el.addEventListener(ev, resolve, { once: true }));
 
 /** Monta o MP4 de highlights a partir do vídeo final. onProgress recebe 0..1. */
-async function renderHighlights(blob, clips, onProgress = () => {}) {
+async function renderHighlights(blob, clips, onProgress = () => {}, { fade = 250 } = {}) {
   const url = URL.createObjectURL(blob);
   const v = document.createElement('video');
   Object.assign(v, { src: url, playsInline: true, preload: 'auto' });
@@ -1198,6 +1332,7 @@ async function renderHighlights(blob, clips, onProgress = () => {}) {
 
   // Áudio do vídeo vai para a gravação, não para as caixas de som.
   const actx = audioContext();
+  await actx.resume(); // contexto suspenso = vídeo final sem som
   const src = actx.createMediaElementSource(v);
   const dest = actx.createMediaStreamDestination();
   src.connect(dest);
@@ -1206,7 +1341,7 @@ async function renderHighlights(blob, clips, onProgress = () => {}) {
   out.addTrack(dest.stream.getAudioTracks()[0]);
   const rec = new Recorder(out, { width: W, height: H });
 
-  const FADE = 250; // ms de fade em cada ponta do trecho
+  const FADE = fade; // ms de fade em cada ponta do trecho (0 = corte seco)
   let clip = null;
   let waiter = null;
   const draw = () => {
@@ -1214,7 +1349,7 @@ async function renderHighlights(blob, clips, onProgress = () => {}) {
     ctx.fillRect(0, 0, W, H);
     if (clip) {
       const t = v.currentTime * 1000;
-      ctx.globalAlpha = Math.max(0, Math.min(1, (t - clip.start) / FADE, (clip.end - t) / FADE));
+      ctx.globalAlpha = FADE ? Math.max(0, Math.min(1, (t - clip.start) / FADE, (clip.end - t) / FADE)) : 1;
       ctx.drawImage(v, 0, 0, W, H);
       ctx.globalAlpha = 1;
     }
@@ -1237,7 +1372,7 @@ async function renderHighlights(blob, clips, onProgress = () => {}) {
         waiter = () => {
           const t = v.currentTime * 1000;
           onProgress(Math.min(1, (done + Math.max(0, t - c.start)) / total));
-          if (t >= c.end || v.ended) {
+          if (t >= c.end - 15 || v.ended) { // 15 ms antes: o próximo tique (33 ms) passaria do ponto
             waiter = null;
             resolve();
           }
@@ -1323,6 +1458,761 @@ async function mergeVideos(urls, onProgress = () => {}) {
 }
 
 return { ticker, findHighlights, renderHighlights, mergeVideos };
+})();
+
+const mod_gemini = (() => {
+// Gemini, chamado direto do navegador com a chave do próprio usuário (sem servidor):
+// transcrição (envia o áudio, em blocos) e título/descrição (envia só o texto).
+
+/** Lista os modelos que a sua chave pode usar para gerar texto. */
+async function listModels(key) {
+  const out = [];
+  let page = '';
+  for (let k = 0; k < 5; k++) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200${page ? `&pageToken=${page}` : ''}`, {
+      headers: { 'x-goog-api-key': key },
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data?.error?.message || `erro ${r.status}`);
+    for (const m of data.models || []) {
+      if (!(m.supportedGenerationMethods || []).includes('generateContent')) continue;
+      const id = m.name.replace(/^models\//, '');
+      if (!/gemini/i.test(id) || /embedding|image|tts|audio|live|vision/i.test(id)) continue;
+      out.push({ id, label: m.displayName && m.displayName !== id ? `${m.displayName} (${id})` : id });
+    }
+    page = data.nextPageToken;
+    if (!page) break;
+  }
+  return out;
+}
+
+async function suggestTitle(key, transcript, chosen = '') {
+  const prompt = `Você escreve para YouTube em português do Brasil. A partir da transcrição abaixo, sugira:
+- "title": um título chamativo e fiel ao conteúdo, com no máximo 70 caracteres, sem clickbait enganoso;
+- "description": uma descrição de 2 a 3 parágrafos curtos, que resuma o vídeo e convide a assistir, seguida de 3 a 5 hashtags relevantes.
+Responda só com JSON no formato {"title": "...", "description": "..."}.
+
+Transcrição:
+"""${transcript.slice(0, 30000)}"""`;
+  const out = await generateJson(key, chosen, [{ text: prompt }], { temperature: 0.7 });
+  return { title: String(out.title || '').trim(), description: String(out.description || '').trim() };
+}
+
+// Modelos do "Automático": vêm da lista real da sua chave (models.list), nunca de nomes fixos.
+// Ordem: Flash-Lite (mais rápido) → Flash → o resto; versões mais novas primeiro; sem "preview"/"exp" antes dos estáveis.
+const RETRY = [2000, 5000, 10000, 20000];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const usedModel = { last: '' };
+let autoCache = { key: '', models: null };
+
+const modelVersion = (id) => Number((id.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+function rankModels(ids) {
+  const ver = modelVersion;
+  const tier = (id) => (/flash-lite/.test(id) ? 0 : /flash/.test(id) ? 1 : 2);
+  const unstable = (id) => (/preview|exp/.test(id) ? 1 : 0);
+  return [...ids].sort((x, y) => tier(x) - tier(y) || unstable(x) - unstable(y) || ver(y) - ver(x) || x.localeCompare(y));
+}
+
+async function autoModels(key) {
+  if (autoCache.key !== key || !autoCache.models) {
+    let ids = [];
+    try {
+      ids = (await listModels(key)).map((m) => m.id).filter((id) => !/pro|thinking|nano|gemma/i.test(id));
+    } catch (e) {
+      console.warn('Não consegui listar os modelos; usando os nomes padrão.', e);
+    }
+    autoCache = { key, models: ids.length ? rankModels(ids).slice(0, 4) : ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'] };
+  }
+  return autoCache.models;
+}
+
+// Espera o Gemini responder; só aborta se passar de 5 min (aí sim conta como falha). Nunca reenvia com pedido pendente.
+const TIMEOUT = 300000;
+
+// Chama generateContent. Sobrecarga (429/5xx/sem resposta): novas tentativas com espera crescente.
+// 400 (argumento inválido): tira uma opção por vez (pensar → tipo de resposta → temperatura) e manda de novo;
+// se nem o pedido mínimo passar, vai para o próximo modelo. Cada tentativa aparece no console.
+async function generateJson(key, chosen, parts, generationConfig, onEvent = () => {}, signal, { json = true } = {}) {
+  const models = chosen ? [chosen, ...(await autoModels(key)).filter((m) => m !== chosen)] : await autoModels(key);
+  let last;
+  for (const [mi, model] of models.entries()) {
+    if (mi > 0) onEvent({ type: 'fallback', model });
+    // Opções que podem ser tiradas se o modelo recusar (400).
+    const opts = {
+      thinking: /flash/i.test(model),
+      mime: true,
+      temperature: 'temperature' in generationConfig,
+    };
+    for (let attempt = 0; ; ) {
+      if (signal?.aborted) throw new Error('cancelado');
+      const config = { ...generationConfig };
+      if (!opts.temperature) delete config.temperature;
+      if (opts.mime) config.responseMimeType = json ? 'application/json' : 'text/plain';
+      // Família 3.x usa thinkingLevel; a 2.x usava thinkingBudget (0 = sem pensar). Mandar o errado dá 400.
+      if (opts.thinking) config.thinkingConfig = modelVersion(model) >= 3 ? { thinkingLevel: 'minimal' } : { thinkingBudget: 0 };
+      const ctrl = new AbortController();
+      const onAbort = () => ctrl.abort();
+      signal?.addEventListener('abort', onAbort);
+      const timer = setTimeout(() => ctrl.abort(), TIMEOUT);
+      let r;
+      console.info(`Gemini → ${model}`, { generationConfig: config });
+      try {
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({ contents: [{ role: 'user', parts }], ...(Object.keys(config).length ? { generationConfig: config } : {}) }),
+          signal: ctrl.signal,
+        });
+      } catch (e) {
+        if (signal?.aborted) throw new Error('cancelado');
+        const msg = ctrl.signal.aborted ? `sem resposta em ${TIMEOUT / 60000} min` : 'sem conexão com o Gemini';
+        r = { ok: false, status: 0, headers: new Headers(), json: async () => ({ error: { message: msg } }) };
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', onAbort);
+      }
+      const data = await r.json().catch(() => ({}));
+      const msg = data?.error?.message || `erro ${r.status}`;
+      if (r.ok) {
+        const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+        usedModel.last = model;
+        if (!json) return text;
+        try {
+          return JSON.parse(text.replace(/^```(?:json)?|```$/g, '').trim());
+        } catch {
+          throw new Error('o Gemini respondeu num formato inesperado');
+        }
+      }
+      console.warn(`Gemini ✗ ${model} ${r.status}: ${msg}`);
+      last = new Error(`${msg} (modelo ${model})`);
+      if (r.status === 404 || r.status === 403) break; // modelo indisponível para a chave: próximo
+      if (r.status === 400) {
+        const drop = ['thinking', 'mime', 'temperature'].find((k) => opts[k]);
+        if (drop) {
+          opts[drop] = false;
+          console.info(`Gemini: tentando ${model} sem "${drop}"`);
+          continue;
+        }
+        break; // nem o pedido mínimo passou: próximo modelo
+      }
+      if ([0, 429, 500, 502, 503, 504].includes(r.status)) {
+        if (attempt >= RETRY.length) break;
+        const ra = Number(r.headers.get('retry-after'));
+        const wait = Number.isFinite(ra) && ra > 0 ? Math.min(60000, ra * 1000) : RETRY[attempt];
+        attempt++;
+        onEvent({ type: 'retry', model, wait, attempt });
+        await sleep(wait);
+        continue;
+      }
+      throw last;
+    }
+  }
+  throw new Error(`não consegui usar o Gemini: ${last?.message || 'sem resposta'}. Os trechos já transcritos ficam guardados.`);
+}
+
+/** Transcreve um bloco de áudio (WAV em base64). Tempos em segundos, relativos ao bloco. */
+async function transcribeChunk(key, chosen, wavBase64, seconds, fillers, onEvent, signal) {
+  // Resposta compacta (uma linha por palavra) em vez de JSON: bem menos texto para o modelo gerar.
+  const prompt = `Transcreva este áudio em português do Brasil, palavra por palavra, de forma LITERAL.
+Não limpe a fala: escreva todas as hesitações e vícios exatamente como soam, por exemplo "éé", "éee", "hmm", "ahn", "aaa", "ooo", "né", "tipo".
+Vícios que o autor quer encontrar: ${fillers}.
+Formato da resposta: só linhas, uma por palavra ou hesitação, assim:
+palavra|início|fim|v
+- início e fim em segundos com 2 casas, contados do começo deste áudio (duração: ${seconds.toFixed(1)} s);
+- a última coluna é "v" se for vício de linguagem ou hesitação, ou vazia se não for.
+Exemplo:
+Olá|0.12|0.48|
+éee|0.60|1.35|v
+pessoal|1.40|1.92|
+Sem nenhum outro texto. Se não houver fala, responda vazio.`;
+  const text = await generateJson(key, chosen, [{ inlineData: { mimeType: 'audio/wav', data: wavBase64 } }, { text: prompt }], {
+    temperature: 0,
+  }, onEvent, signal, { json: false });
+  return parseWords(text);
+}
+
+/** Lê as linhas "palavra|início|fim|v" (tolerante a espaços, vírgula decimal, "s" e linhas estranhas). */
+function parseWords(text) {
+  const out = [];
+  for (const raw of String(text || '').replace(/```[a-z]*/gi, '').split(/\r?\n/)) {
+    const cols = raw.split('|').map((c) => c.trim());
+    if (cols.length < 3 || !cols[0]) continue;
+    const num = (c) => Number(String(c).replace(',', '.').replace(/[^\d.]/g, ''));
+    const start = num(cols[1]);
+    const end = num(cols[2]);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || cols[1] === '') continue;
+    out.push({ text: cols[0], start, end: Math.max(start, end), filler: /^v/i.test(cols[3] || '') });
+  }
+  return out;
+}
+
+return { listModels, suggestTitle, usedModel, rankModels, transcribeChunk, parseWords };
+})();
+
+const mod_cutter = (() => {
+// Corte exato com ffmpeg.wasm (núcleo de uma thread: não precisa de COOP/COEP), num worker próprio.
+// Corta pelos tempos e junta os trechos mantidos, recodificando: o corte cai no ponto pedido, sem tocar o vídeo.
+const CORE = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
+
+async function fetchOk(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`não consegui baixar ${url.split('/').pop()} (${r.status})`);
+  return r;
+}
+
+// Worker próprio, criado de um blob com o código do núcleo do ffmpeg + o nosso protocolo. Sem script de outro
+// domínio nem blob dentro de blob: funciona no Cloudflare e abrindo o arquivo direto (file://). Não trava a página.
+const WORKER = `
+let core;
+const reply = (id, result, transfer) => self.postMessage({ id, result }, transfer || []);
+self.onmessage = async ({ data: { id, type, args } }) => {
+  try {
+    if (type === 'load') {
+      // O código do núcleo já vem colado no começo deste worker, e o wasm chega como bytes:
+      // nada de importScripts/fetch de blob (em file:// a origem é "null" e o Chrome bloqueia).
+      core = await self.createFFmpegCore({ wasmBinary: args.wasm });
+      core.setLogger(() => {});
+      core.setProgress((p) => self.postMessage({ type: 'progress', progress: p.progress, time: p.time }));
+      return reply(id, true);
+    }
+    if (type === 'write') { core.FS.writeFile(args.path, args.data); return reply(id, true); }
+    if (type === 'exec') { core.exec(...args.args); const ret = core.ret; core.reset(); return reply(id, ret); }
+    if (type === 'read') { const d = core.FS.readFile(args.path); return reply(id, d, [d.buffer]); }
+    if (type === 'delete') { try { core.FS.unlink(args.path); } catch (e) {} return reply(id, true); }
+  } catch (e) {
+    self.postMessage({ id, error: String((e && e.message) || e) });
+  }
+};`;
+
+class FFmpegWorker {
+  constructor(coreCode) {
+    this.w = new Worker(URL.createObjectURL(new Blob([coreCode, '\n', WORKER], { type: 'text/javascript' })));
+    this.n = 0;
+    this.wait = new Map();
+    this.onProgress = null;
+    this.w.onmessage = ({ data }) => {
+      if (data.type === 'progress') return this.onProgress?.(data);
+      const p = this.wait.get(data.id);
+      if (!p) return;
+      this.wait.delete(data.id);
+      if (data.error) p.reject(new Error(data.error));
+      else p.resolve(data.result);
+    };
+    this.w.onerror = (e) => {
+      for (const p of this.wait.values()) p.reject(new Error(e.message || 'o ffmpeg parou'));
+      this.wait.clear();
+    };
+  }
+  call(type, args, transfer) {
+    return new Promise((resolve, reject) => {
+      const id = ++this.n;
+      this.wait.set(id, { resolve, reject });
+      this.w.postMessage({ id, type, args }, transfer || []);
+    });
+  }
+  writeFile(path, data) { return this.call('write', { path, data }, [data.buffer]); }
+  exec(args) { return this.call('exec', { args }); }
+  readFile(path) { return this.call('read', { path }); }
+  deleteFile(path) { return this.call('delete', { path }); }
+}
+
+let ffPromise = null;
+async function getFFmpeg(onStatus) {
+  ffPromise ??= (async () => {
+    onStatus({ phase: 'load' });
+    const [code, wasm] = await Promise.all([fetchOk(`${CORE}/ffmpeg-core.js`).then((r) => r.text()), fetchOk(`${CORE}/ffmpeg-core.wasm`).then((r) => r.arrayBuffer())]);
+    const ff = new FFmpegWorker(code);
+    await ff.call('load', { wasm }, [wasm]);
+    return ff;
+  })().catch((e) => {
+    ffPromise = null;
+    throw e;
+  });
+  return ffPromise;
+}
+
+const sec = (ms) => (ms / 1000).toFixed(3);
+
+/** Mantém só os trechos `clips` ([{ start, end }] em ms) do vídeo. onStatus recebe { phase, progress }. */
+async function cutExact(blob, clips, onStatus = () => {}) {
+  const ff = await getFFmpeg(onStatus);
+  const total = clips.reduce((a, c) => a + c.end - c.start, 0) / 1000;
+  ff.onProgress = ({ progress, time }) => onStatus({ phase: 'cut', progress: Math.min(1, Math.max(0, time > 0 ? time / 1e6 / total : progress || 0)) });
+  onStatus({ phase: 'cut', progress: 0 });
+  try {
+    await ff.writeFile('in.mp4', new Uint8Array(await blob.arrayBuffer()));
+    const parts = clips.map(
+      (c, i) =>
+        `[0:v]trim=start=${sec(c.start)}:end=${sec(c.end)},setpts=PTS-STARTPTS[v${i}];` +
+        `[0:a]atrim=start=${sec(c.start)}:end=${sec(c.end)},asetpts=PTS-STARTPTS[a${i}];`,
+    );
+    const filter = `${parts.join('')}${clips.map((_, i) => `[v${i}][a${i}]`).join('')}concat=n=${clips.length}:v=1:a=1[v][a]`;
+    const code = await ff.exec([
+      '-i', 'in.mp4', '-filter_complex', filter, '-map', '[v]', '-map', '[a]',
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '20', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', 'out.mp4',
+    ]);
+    if (code !== 0) throw new Error(`o ffmpeg falhou (código ${code})`);
+    const data = await ff.readFile('out.mp4');
+    return new Blob([data.buffer], { type: 'video/mp4' });
+  } finally {
+    ff.onProgress = null;
+    await ff.deleteFile('in.mp4').catch(() => {});
+    await ff.deleteFile('out.mp4').catch(() => {});
+  }
+}
+
+/** Áudio do vídeo em mono 16 kHz (Float32Array), lido do arquivo pelo ffmpeg: segundos, não a duração do vídeo. */
+async function extractAudio(blob, onStatus = () => {}) {
+  const ff = await getFFmpeg(onStatus);
+  try {
+    await ff.writeFile('a.in', new Uint8Array(await blob.arrayBuffer()));
+    const code = await ff.exec(['-i', 'a.in', '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', 'a.raw']);
+    if (code !== 0) throw new Error(`o ffmpeg falhou ao ler o áudio (código ${code})`);
+    const data = await ff.readFile('a.raw');
+    const audio = new Float32Array(data.buffer, data.byteOffset, Math.floor(data.byteLength / 4));
+    return { audio: new Float32Array(audio), duration: audio.length / 16000 };
+  } finally {
+    await ff.deleteFile('a.in').catch(() => {});
+    await ff.deleteFile('a.raw').catch(() => {});
+  }
+}
+
+return { cutExact, extractAudio };
+})();
+
+const mod_transcribe = (() => {
+// Transcrição com o Gemini (com a sua chave) e detecção de vícios de linguagem.
+// O áudio sai do navegador só aqui: vai em blocos de ~2 min para o Gemini, que devolve palavra por palavra.
+const { transcribeChunk, usedModel } = mod_gemini;
+const { extractAudio } = mod_cutter;
+
+// Áudio do vídeo em mono, 16 kHz (o formato enviado ao Gemini).
+async function audioOf(blob) {
+  const ctx = new AudioContext({ sampleRate: 16000 });
+  try {
+    const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+    const out = new Float32Array(buf.length);
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < d.length; i++) out[i] += d[i] / buf.numberOfChannels;
+    }
+    return { audio: out, duration: buf.duration };
+  } finally {
+    ctx.close();
+  }
+}
+
+// Plano B: toca o vídeo escondido (sem som nas caixas) e grava o áudio dele a 16 kHz. Leva o tempo do vídeo.
+async function captureAudio(blob, onProgress) {
+  const url = URL.createObjectURL(blob);
+  const v = Object.assign(document.createElement('video'), { src: url, playsInline: true, preload: 'auto' });
+  document.getElementById('hidden-sources').append(v);
+  const once = (ev) => new Promise((r) => v.addEventListener(ev, r, { once: true }));
+  const ctx = new AudioContext({ sampleRate: 16000 });
+  try {
+    await once('loadedmetadata');
+    if (!Number.isFinite(v.duration)) {
+      v.currentTime = 1e9;
+      await once('seeked');
+      v.currentTime = 0;
+      await once('seeked');
+    }
+    const src = ctx.createMediaElementSource(v);
+    const proc = ctx.createScriptProcessor(4096, 1, 1);
+    const mute = ctx.createGain();
+    mute.gain.value = 0;
+    // Cada bloco é colocado pela posição do vídeo (currentTime), não em fila: assim o áudio lido
+    // fica alinhado com o vídeo, sem atraso acumulado nem deslocamento por blocos perdidos.
+    const parts = [];
+    proc.onaudioprocess = (e) => {
+      if (!v.paused) parts.push({ at: v.currentTime, data: new Float32Array(e.inputBuffer.getChannelData(0)) });
+      onProgress(Number.isFinite(v.duration) && v.duration ? Math.min(1, v.currentTime / v.duration) : 0);
+    };
+    src.connect(proc);
+    proc.connect(mute);
+    mute.connect(ctx.destination);
+    await ctx.resume();
+    if (ctx.state !== 'running') throw new Error('o navegador bloqueou o áudio; clique em Transcrever de novo');
+    const ended = once('ended');
+    await v.play();
+    await ended;
+    proc.disconnect();
+    const len = parts.reduce((a, p) => a + p.data.length, 0);
+    // Se a captura parou no meio, não segue: cortar com uma transcrição incompleta estraga o vídeo.
+    if (Number.isFinite(v.duration) && len / 16000 < v.duration * 0.9) {
+      throw new Error(`a leitura do áudio parou no meio (${(len / 16000).toFixed(1)} s de ${v.duration.toFixed(1)} s). Tente de novo com a aba aberta`);
+    }
+    const total = Math.ceil((Number.isFinite(v.duration) ? v.duration : len / 16000) * 16000);
+    const audio = new Float32Array(total);
+    for (const p of parts) {
+      const o = Math.max(0, Math.round(p.at * 16000) - p.data.length);
+      audio.set(o + p.data.length <= total ? p.data : p.data.subarray(0, Math.max(0, total - o)), o);
+    }
+    return { audio, duration: total / 16000 };
+  } finally {
+    ctx.close();
+    v.remove();
+    URL.revokeObjectURL(url);
+  }
+}
+
+// WAV PCM 16 bits mono, em base64 (o formato que o Gemini aceita inline).
+function wavBase64(samples, SR = 16000) {
+  const buf = new ArrayBuffer(44 + samples.length * 2);
+  const v = new DataView(buf);
+  const str = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF');
+  v.setUint32(4, 36 + samples.length * 2, true);
+  str(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, SR, true);
+  v.setUint32(28, SR * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  str(36, 'data');
+  v.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, samples[i])) * 0x7fff, true);
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+// Pontos de divisão a cada ~2 min, no trecho mais silencioso a até 5 s da marca (não corta palavra no meio).
+function splitPoints(db, durationMs, every = 120000, slack = 5000) {
+  const pts = [0];
+  for (let t = every; t < durationMs - slack; t += every) {
+    let best = Math.round(t / 10);
+    for (let i = Math.round((t - slack) / 10); i <= Math.round((t + slack) / 10) && i < db.length; i++) if (db[i] < db[best]) best = i;
+    pts.push(best * 10);
+  }
+  pts.push(durationMs);
+  return pts;
+}
+
+/** Transcreve o vídeo. Devolve { words: [{ text, start, end, fil?, hes? }] (ms), duration (ms) }. */
+async function transcribe(blob, onStatus = () => {}, { key, model = '', fillers = DEFAULT_FILLERS, signal } = {}) {
+  if (!key) throw new Error('cole sua chave do Gemini primeiro');
+  onStatus({ phase: 'audio', progress: 0 });
+  let decoded;
+  try {
+    decoded = await audioOf(blob);
+  } catch (e) {
+    // MP4 gravado pelo navegador muitas vezes não é decodificado direto. 1º o ffmpeg (segundos);
+    // se ele falhar, toca o vídeo escondido e captura o áudio (leva a duração do vídeo).
+    console.warn('decodeAudioData falhou, lendo o áudio com o ffmpeg.', e);
+    try {
+      decoded = await extractAudio(blob, ({ phase }) => onStatus({ phase: phase === 'load' ? 'ffload' : 'audio', progress: 0 }));
+    } catch (e2) {
+      console.warn('ffmpeg falhou, capturando o áudio tocando o vídeo.', e2);
+      decoded = await captureAudio(blob, (p) => onStatus({ phase: 'audio', progress: p }));
+    }
+  }
+  const { audio, duration } = decoded;
+  let peak = 0;
+  for (let i = 0; i < audio.length; i += 16) peak = Math.max(peak, Math.abs(audio[i]));
+  if (peak < 1e-4) throw new Error('este vídeo não tem áudio (ou está mudo)');
+  const dur = Math.round(duration * 1000);
+  const db = energyDb(audio);
+
+  // Blocos de ~30 s (≈1 MB de WAV cada), enviados 4 por vez; os tempos voltam relativos ao bloco.
+  // Blocos já transcritos ficam guardados: se der erro no meio, "Transcrever" de novo só faz os que faltam.
+  const pts = splitPoints(db, dur, 30000, 3000); // blocos de ~30 s: respostas rápidas
+  const blocks = pts.slice(0, -1).map((a, i) => ({ a, b: pts[i + 1] })).filter(({ a, b }) => b - a >= 300); // sem blocos vazios
+  const cacheKey = `${blob.size}|${dur}|${fillers}`;
+  if (cache.key !== cacheKey) Object.assign(cache, { key: cacheKey, blocks: {} });
+  const results = blocks.map(({ a, b }) => cache.blocks[`${a}-${b}`] || null);
+  let done = results.filter(Boolean).length;
+  const status = (extra = {}) => onStatus({ phase: 'transcribe', progress: done / blocks.length, done, total: blocks.length, ...extra });
+  status();
+  let next = 0;
+  let limit = 4; // cai para 1 por vez se o Gemini reclamar de sobrecarga
+  let active = 0;
+  const onEvent = (ev) => {
+    limit = 1;
+    status({ note: ev });
+  };
+  const worker = async () => {
+    while (next < blocks.length) {
+      if (signal?.aborted) throw new Error('cancelado');
+      if (active >= limit) {
+        await new Promise((r) => setTimeout(r, 300));
+        continue;
+      }
+      const k = next++;
+      if (results[k]) continue;
+      const { a, b } = blocks[k];
+      const samples = audio.subarray(Math.floor((a * 16000) / 1000), Math.floor((b * 16000) / 1000));
+      active++;
+      let got;
+      try {
+        got = await transcribeChunk(key, model, wavBase64(samples), (b - a) / 1000, fillers, onEvent, signal);
+      } finally {
+        active--;
+      }
+      results[k] = got
+        .map((w) => {
+          const start = Math.round(a + Math.max(0, Number(w.start) || 0) * 1000);
+          const end = Math.round(a + Math.max(0, Number(w.end) || 0) * 1000);
+          return { text: String(w.text).trim(), start: Math.min(start, b), end: Math.min(Math.max(end, start), b), fil: !!w.filler };
+        })
+        .filter((w) => w.text);
+      cache.blocks[`${a}-${b}`] = results[k];
+      done += 1;
+      status({ note: null });
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()].slice(0, blocks.length));
+  const words = results.flat().map((w) => ({ ...w, end: Math.max(w.start, Math.min(w.end, w.start + 2000, dur)) }));
+
+  // Bordas no silêncio mais próximo (palavras e hesitações), para o corte cair no tempo certo.
+  const all = [...words, ...hesitations(audio, words, dur)].map((w) => ({ ...w, ...snapEdges(w.start, w.end, db) }));
+  // Picos para desenhar a onda: 100 por segundo (um a cada 10 ms).
+  const peaks = new Float32Array(Math.ceil(audio.length / 160));
+  for (let i = 0; i < peaks.length; i++) {
+    let m = 0;
+    for (let j = i * 160; j < Math.min(audio.length, (i + 1) * 160); j++) m = Math.max(m, Math.abs(audio[j]));
+    peaks[i] = m;
+  }
+  return { words: all.sort((a, b) => a.start - b.start), duration: dur, model: usedModel.last, peaks };
+}
+const cache = { key: '', blocks: {} };
+
+// Trechos com voz onde a transcrição não escreveu nada (entre palavras): quase sempre "éee", "hmmm", "aaa".
+// Mede o volume em blocos de 20 ms; voz = bem acima do ruído de fundo.
+// Volume em dB a cada 10 ms (janela de 20 ms).
+function energyDb(audio, SR = 16000) {
+  const F = 320;
+  const H = 160;
+  const n = Math.max(0, Math.floor((audio.length - F) / H) + 1);
+  const db = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    for (let j = i * H; j < i * H + F; j++) sum += audio[j] * audio[j];
+    db[i] = 10 * Math.log10(sum / F + 1e-10);
+  }
+  return db;
+}
+
+// Ajusta as bordas de um trecho para o ponto mais baixo de volume por perto: a transcrição erra o tempo
+// das palavras em até ~0,2 s, e cortar no meio de um som deixa "pedaços" de vício ou come a palavra vizinha.
+function snapEdges(start, end, db, { before = 200, after = 120 } = {}) {
+  const at = (ms) => Math.min(db.length - 1, Math.max(0, Math.round(ms / 10)));
+  const low = (a, b) => {
+    let best = at(a);
+    for (let i = at(a); i <= at(b); i++) if (db[i] < db[best]) best = i;
+    return best * 10 + 10; // centro da janela de 20 ms
+  };
+  if (!db.length) return { start, end };
+  const s = low(start - before, start + after);
+  const e = low(end - after, end + before);
+  return e > s ? { start: s, end: e } : { start, end };
+}
+
+function hesitations(audio, words, duration, minMs = 250) {
+  const SR = 16000;
+  const F = 320; // 20 ms
+  const n = Math.floor(audio.length / F);
+  if (!n) return [];
+  const db = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    for (let j = i * F; j < (i + 1) * F; j++) sum += audio[j] * audio[j];
+    db[i] = 10 * Math.log10(sum / F + 1e-10);
+  }
+  const sorted = [...db].sort((a, b) => a - b);
+  // Ruído = 5% mais baixos; voz = 90º percentil. Hesitação tem que estar perto do nível da voz.
+  const floor = sorted[Math.floor(n * 0.05)];
+  const thr = Math.max(floor + 6, Math.min(floor + 12, sorted[Math.floor(n * 0.9)] - 12));
+  const ms = (i) => Math.round((i * F * 1000) / SR);
+  // Lacunas entre palavras (com uma folga de 80 ms para não pegar o fim/começo delas).
+  const gaps = [];
+  let t = 0;
+  for (const w of words) {
+    if (w.start - t > minMs && w.start - t < 3000) gaps.push([t + 80, w.start - 80]);
+    t = Math.max(t, w.end);
+  }
+
+  const out = [];
+  for (const [a, b] of gaps) {
+    let run = null;
+    const flush = (end) => {
+      if (run !== null && end - run >= minMs && end - run <= 1500) out.push({ text: '[hesitação]', start: Math.max(0, run - 40), end: end + 40, hes: true });
+      run = null;
+    };
+    for (let i = Math.floor((a * SR) / 1000 / F); i < Math.min(n, Math.ceil((b * SR) / 1000 / F)); i++) {
+      if (db[i] > thr) run ??= ms(i);
+      else flush(ms(i));
+    }
+    flush(Math.min(b, ms(n)));
+  }
+
+  // Som contínuo e estável ("éeeee", "hmmmm", "aaaa"), mesmo dentro de uma palavra: a transcrição costuma
+  // esticar a palavra vizinha por cima da hesitação, então não dá pra depender só das lacunas.
+  // Fala normal sobe e desce de volume várias vezes por segundo (sílabas); vogal arrastada fica plana.
+  const H = 10; // meia janela: 200 ms para cada lado
+  const steady = new Uint8Array(n);
+  for (let i = H; i < n - H; i++) {
+    let sum = 0;
+    let sq = 0;
+    let ok = true;
+    for (let j = i - H; j <= i + H; j++) {
+      if (db[j] <= thr) {
+        ok = false;
+        break;
+      }
+      sum += db[j];
+      sq += db[j] * db[j];
+    }
+    if (!ok) continue;
+    const m = sum / (2 * H + 1);
+    steady[i] = Math.sqrt(Math.max(0, sq / (2 * H + 1) - m * m)) < 2.5 ? 1 : 0;
+  }
+  for (let i = 0; i < n; i++) {
+    if (!steady[i]) continue;
+    let j = i;
+    while (j < n && steady[j]) j++;
+    // O centro da janela andou (j - i) quadros; o som estável vai meia janela além de cada ponta.
+    const a = ms(Math.max(0, i - H));
+    const b = ms(Math.min(n, j + H));
+    if (b - a >= 500 && b - a <= 4000) out.push({ text: '[hesitação]', start: a, end: b, hes: true });
+    i = j;
+  }
+
+  // Junta hesitações que se sobrepõem.
+  out.sort((x, y) => x.start - y.start);
+  const merged = [];
+  for (const h of out) {
+    const last = merged[merged.length - 1];
+    if (last && h.start <= last.end) last.end = Math.max(last.end, h.end);
+    else merged.push({ ...h });
+  }
+  return merged;
+}
+
+// Vícios de linguagem mais comuns em português. "é" sozinho fica de fora (é verbo);
+// "éé", "ééé" e variações alongadas entram.
+// Lista padrão (editável no Estúdio). Pode ter expressões com mais de uma palavra, como "tipo assim".
+const DEFAULT_FILLERS = 'né, tipo, tipo assim, hum, hm, hmm, hã, ãh, ahn, ah, eh, uh, uhm, aham, então né';
+const parseFillers = (text) => [...new Set(String(text).split(/[,;\n]/).map((x) => norm(x.trim())).filter(Boolean))];
+const norm = (t) => t.toLowerCase().normalize('NFC').replace(/[.,!?;:"'“”…()\-]/g, '');
+function isFiller(text, list = parseFillers(DEFAULT_FILLERS)) {
+  const w = norm(text);
+  if (!w) return false;
+  // Variações esticadas: "éee", "aaaa", "ooo", "ããã", "hmmm", "ahhh", "uhum"...
+  return list.includes(w) || /^h*([aeiouáéíóúâêôãõ])\1+h*$/.test(w) || /^(éh+|é+e+|e+h+|a+h+|o+h+|h+m+|hu+m+|m{2,}|uh+u*m+)$/.test(w);
+}
+
+/** Sugestão de vício: palavra da lista, variação esticada ou lacuna com voz. */
+function isSuggested(w, list) {
+  return !!w.hes || isFiller(w.text, list);
+}
+
+/** Trechos a manter (ms) depois de tirar as palavras marcadas. Junta cortes vizinhos. */
+function keepClips(words, duration, minLen = 120) {
+  const cuts = words.filter((w) => w.cut).map((w) => [w.start, w.end]).sort((a, b) => a[0] - b[0]);
+  const clips = [];
+  let t = 0;
+  for (const [s, e] of cuts) {
+    if (s - t >= minLen) clips.push({ start: t, end: s });
+    t = Math.max(t, e);
+  }
+  if (duration - t >= minLen) clips.push({ start: t, end: duration });
+  return clips;
+}
+
+return { wavBase64, splitPoints, transcribe, energyDb, snapEdges, hesitations, DEFAULT_FILLERS, parseFillers, norm, isFiller, isSuggested, keepClips };
+})();
+
+const mod_wave = (() => {
+// Onda de áudio da revisão (wavesurfer.js + plugin de regiões), carregada do CDN quando precisa.
+// Cada trecho marcado para cortar é uma região: arraste as bordas para ajustar, ou arraste na onda para criar uma.
+const WS = 'https://cdn.jsdelivr.net/npm/wavesurfer.js@7/dist/wavesurfer.esm.js';
+const RG = 'https://cdn.jsdelivr.net/npm/wavesurfer.js@7/dist/plugins/regions.esm.js';
+
+const CUT = 'rgba(244, 63, 94, 0.35)'; // rose-500
+let ws = null;
+let regions = null;
+let key = '';
+let handlers = {};
+let syncing = false;
+let loading = null;
+
+/** Mostra a onda (picos já calculados) e as regiões. handlers: { onChange(id, start, end), onCreate(start, end), onClick(id) } (ms). */
+async function showWave(container, peaks, durationMs, cuts, h) {
+  handlers = h;
+  const k = `${durationMs}|${peaks.length}`;
+  if (loading) await loading; // outra chamada já está criando a onda
+  if (!ws || key !== k) {
+    let done;
+    loading = new Promise((r) => (done = r));
+    try {
+    const [{ default: WaveSurfer }, { default: RegionsPlugin }] = await Promise.all([import(WS), import(RG)]);
+    ws?.destroy();
+    key = k;
+    ws = WaveSurfer.create({
+      container, height: 72, waveColor: '#52525b', progressColor: '#52525b', cursorColor: '#fafafa', cursorWidth: 1,
+      barWidth: 2, barGap: 1, barRadius: 2, normalize: true, interact: true, dragToSeek: false,
+      peaks: [peaks], duration: durationMs / 1000,
+    });
+    regions = ws.registerPlugin(RegionsPlugin.create());
+    regions.enableDragSelection({ color: CUT });
+    regions.on('region-updated', (r) => !syncing && handlers.onChange?.(r.id, r.start * 1000, r.end * 1000));
+    regions.on('region-created', (r) => {
+      if (syncing) return;
+      // Região nova feita arrastando na onda: vira um corte manual (o app recria com o id certo).
+      const { start, end } = r;
+      r.remove();
+      if (end - start > 0.05) handlers.onCreate?.(start * 1000, end * 1000);
+    });
+    regions.on('region-clicked', (r, e) => {
+      e.stopPropagation();
+      handlers.onClick?.(r.id);
+    });
+    ws.on('interaction', (t) => handlers.onSeek?.(t * 1000));
+    } finally {
+      loading = null;
+      done();
+    }
+  }
+  syncRegions(cuts);
+}
+
+// Deixa as regiões iguais à seleção: cria, move e remove pelo id.
+function syncRegions(cuts) {
+  if (!regions) return;
+  syncing = true;
+  try {
+    const want = new Map(cuts.map((c) => [c.id, c]));
+    for (const r of regions.getRegions()) {
+      const c = want.get(r.id);
+      if (!c) r.remove();
+      else {
+        if (Math.abs(r.start * 1000 - c.start) > 1 || Math.abs(r.end * 1000 - c.end) > 1) r.setOptions({ start: c.start / 1000, end: c.end / 1000 });
+        want.delete(r.id);
+      }
+    }
+    for (const c of want.values()) regions.addRegion({ id: c.id, start: c.start / 1000, end: c.end / 1000, color: CUT, drag: true, resize: true });
+  } finally {
+    syncing = false;
+  }
+}
+
+function setWaveTime(ms) {
+  if (ws) ws.setTime(ms / 1000);
+}
+
+function destroyWave() {
+  ws?.destroy();
+  ws = null;
+  regions = null;
+  key = '';
+}
+
+return { showWave, setWaveTime, destroyWave };
 })();
 
 const mod_pip = (() => {
@@ -1418,7 +2308,7 @@ const KEY = 'gravador:ajustes:v1';
 const SAVED = [
   'layout', 'bubbleCorner', 'bubbleSize', 'camShape', 'camBorder', 'splitRatio',
   'camZoom', 'zoomAmount', 'zoomSpeed', 'bgMode', 'bgColor', 'bgFileName',
-  'tabAudio', 'micOn', 'camId', 'micId', 'vertical', 'autoSwitch', 'hlPre', 'hlPost', 'hlSens', 'hlFormat',
+  'tabAudio', 'micOn', 'camId', 'micId', 'vertical', 'autoSwitch', 'hlPre', 'hlPost', 'hlSens', 'hlFormat', 'fillers', 'aiKey', 'aiModel',
 ];
 
 function loadSettings() {
@@ -1492,6 +2382,7 @@ const mod_ui = (() => {
 // Tudo que mexe no DOM: renderização por estado, avisos, medidor, contagem.
 const { LAYOUTS } = mod_layouts;
 const { pipSupported } = mod_pip;
+const { norm, keepClips } = mod_transcribe;
 
 const $ = (id) => document.getElementById(id);
 const show = (el, on) => (el.hidden = !on);
@@ -1517,7 +2408,7 @@ function render(s) {
   $('btn-screen').classList.toggle('text-rose-400', !s.hasScreen);
   show($('btn-record'), setup);
   show($('btn-cancel'), st === 'contagem');
-  show($('timer'), live || st === 'finalizado');
+  show($('timer'), live || (st === 'finalizado' && !!s.blobUrl));
   show($('btn-pause'), st === 'gravando');
   show($('btn-resume'), st === 'pausado');
   show($('btn-stop'), live);
@@ -1525,7 +2416,26 @@ function render(s) {
   show($('outputs'), st === 'finalizado');
   if (st === 'finalizado') renderOutputs(s);
   const fin = st === 'finalizado';
-  show($('hl-panel'), fin);
+  // Estúdio em etapas: cada painel aparece na sua etapa.
+  const step = s.studioStep;
+  show($('studio-steps'), fin);
+  document.querySelectorAll('[data-step]').forEach((b) => {
+    if (Number(b.dataset.step) === step) b.setAttribute('aria-current', 'step');
+    else b.removeAttribute('aria-current');
+  });
+  $('step-prev').disabled = step <= 1;
+  $('step-next').disabled = step >= 4;
+  show($('media-panel'), fin && step === 1);
+  show($('btn-studio'), setup);
+  // Sem nenhum vídeo ainda (Estúdio aberto sem gravar): "Importar vídeo" vira a ação principal.
+  const empty = fin && !outputsOf(s).length;
+  $('btn-import').classList.toggle('!bg-white', empty);
+  $('btn-import').classList.toggle('!text-zinc-900', empty);
+  $('btn-import').classList.toggle('!h-9', empty);
+  $('media-hint').textContent = empty
+    ? 'Nenhum vídeo ainda. Importe um ou mais vídeos do computador para começar a editar.'
+    : 'Seus vídeos ficam na barra acima: ▶ mostra no player, ↓ baixa. Traga outros vídeos do computador para editar junto.';
+  show($('hl-panel'), fin && step === 3 && !!s.blobUrl); // highlights usam a voz gravada aqui
   const hasV = !!s.blobUrlV;
   document.querySelectorAll('[data-hl-format]').forEach((b) => {
     const isMobile = b.dataset.hlFormat === 'mobile';
@@ -1539,7 +2449,10 @@ function render(s) {
   // Juntar vídeos: aparece no fim quando há mais de um vídeo.
   const outs = fin ? outputsOf(s) : [];
   const picked = s.mergeOrder.filter((k) => outs.some((o) => o.key === k));
-  show($('merge-panel'), outs.filter((o) => o.key !== 'merged').length > 1);
+  show($('merge-panel'), fin && step === 3);
+  renderAi(s, fin && step === 4);
+  show($('studio-tag'), fin);
+  renderTranscript(s, fin, outs);
   $('btn-merge').disabled = s.mergeStatus === 'working' || picked.length < 2;
   $('merge-label').textContent =
     s.mergeStatus === 'working' ? `Juntando ${Math.round(s.mergeProgress * 100)}%` : picked.length >= 2 ? `Juntar ${picked.length}` : 'Juntar';
@@ -1617,6 +2530,8 @@ function outputsOf(s) {
     s.blobUrlV && { key: 'vertical', label: 'Celular', url: s.blobUrlV, name: s.fileNameV },
     s.hl.desktop && { key: 'hl-desktop', label: 'Highlights', url: s.hl.desktop.url, name: s.hl.desktop.name },
     s.hl.mobile && { key: 'hl-mobile', label: 'Highlights celular', url: s.hl.mobile.url, name: s.hl.mobile.name },
+    ...s.imports,
+    s.clean && { key: 'clean', label: 'Sem vícios', url: s.clean.url, name: s.clean.name },
     s.merged && { key: 'merged', label: 'Juntado', url: s.merged.url, name: s.merged.name },
   ].filter(Boolean);
 }
@@ -1628,7 +2543,7 @@ function renderOutputs(s) {
   const list = outputsOf(s);
   const active = list.some((o) => o.key === s.preview) ? s.preview : list[0]?.key;
   const order = s.mergeOrder;
-  const picking = list.length > 1;
+  const picking = list.length > 1 && s.studioStep === 3; // bolinhas de ordem só na etapa de juntar
   const key = JSON.stringify([list.map((o) => o.url), active, order, picking]);
   const box = $('outputs');
   if (box.dataset.key === key) return;
@@ -1650,6 +2565,116 @@ function renderOutputs(s) {
       return el;
     }),
   );
+}
+
+const TR_PHASE = { audio: 'Lendo áudio', ffload: 'Carregando o leitor de áudio', transcribe: 'Transcrevendo com o Gemini' };
+function renderTranscript(s, fin, outs) {
+  const t = s.tr;
+  show($('tr-panel'), fin && s.studioStep === 2);
+  if (document.activeElement !== $('tr-fillers') && $('tr-fillers').value !== s.fillers) $('tr-fillers').value = s.fillers;
+  const working = t.status === 'working';
+  const done = t.status === 'done';
+  const busy = working || s.cleanStatus === 'working';
+  // Passo 1 aparece até ter uma transcrição; depois vira "Transcrever de novo" discreto no rodapé.
+  show($('tr-step1'), !done);
+  $('btn-transcribe').disabled = busy;
+  $('btn-retranscribe').disabled = busy;
+  // Sobrecarga do Gemini: mostra que está esperando para tentar de novo, ou que trocou de modelo.
+  const n = working && t.note;
+  $('tr-hint').innerHTML = !n
+    ? 'Transcreve o vídeo que está no player com o Gemini (sua chave, na etapa 4) e sugere os vícios para você revisar. Nada é cortado sem você escolher.<br><span class="text-zinc-500">O áudio do vídeo é enviado ao Google para a transcrição.</span>'
+    : n.type === 'retry'
+      ? `<span class="text-amber-300">O Gemini (${n.model}) está sobrecarregado. Tentando de novo em ${Math.round(n.wait / 1000)} s (tentativa ${n.attempt} de 4)…</span>`
+      : `<span class="text-amber-300">Trocando para o modelo ${n.model}…</span>`;
+  const el = working && t.startedAt ? Math.floor((Date.now() - t.startedAt) / 1000) : 0;
+  const clock = `${Math.floor(el / 60)}:${String(el % 60).padStart(2, '0')}`;
+  $('tr-label').textContent = !working
+    ? 'Transcrever'
+    : t.phase === 'transcribe' && t.total
+      ? `Transcrevendo ${t.done}/${t.total} blocos · ${clock}`
+      : `${TR_PHASE[t.phase] || 'Transcrevendo'}${t.progress > 0 ? ` ${Math.round(t.progress * 100)}%` : '…'} · ${clock}`;
+  show($('btn-tr-cancel'), working);
+  const nCut = t.words.filter((w) => w.cut).length;
+  const nSug = t.words.filter((w) => w.sug).length;
+  const cutMs = t.duration ? t.duration - keepClips(t.words, t.duration).reduce((a, c) => a + c.end - c.start, 0) : 0;
+  const secs = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+  const src = outs.find((o) => o.key === t.source);
+  $('tr-source').textContent = done && src ? `· ${src.label}${t.model ? ` · ${t.model}` : ''}` : '';
+  show($('tr-review'), done);
+  show($('tr-step3'), done);
+  $('tr-summary').textContent = nCut
+    ? `${nCut} trecho${nCut === 1 ? '' : 's'} · ${secs(cutMs)} vão sair de ${secs(t.duration)}`
+    : nSug ? 'Nada selecionado ainda' : 'Nenhum vício encontrado';
+  $('btn-clean').disabled = s.cleanStatus === 'working' || !nCut || working;
+  $('clean-label').textContent = s.cleanStatus === 'working'
+    ? s.cleanPhase === 'load' ? 'Carregando o cortador…' : `Cortando ${Math.round(s.cleanProgress * 100)}%`
+    : nCut ? `Cortar ${nCut} trecho${nCut === 1 ? '' : 's'}` : 'Selecione o que cortar';
+  // Sugestões agrupadas pela palavra: um chip por vício, com a contagem.
+  const groups = new Map();
+  for (const w of done ? t.words : []) {
+    if (!w.sug) continue;
+    const k = norm(w.text);
+    const g = groups.get(k) || { n: 0, cut: 0 };
+    g.n += 1;
+    g.cut += w.cut ? 1 : 0;
+    groups.set(k, g);
+  }
+  const chipKey = JSON.stringify([...groups]) + nCut;
+  if ($('tr-chips').dataset.key !== chipKey) {
+    $('tr-chips').dataset.key = chipKey;
+    const chip = (k, label, on) =>
+      `<button data-chip="${k}" aria-pressed="${on}" title="${on ? 'Manter todos' : 'Cortar todos'}" class="flex h-7 items-center gap-1 rounded-full px-2.5 font-medium ring-1 transition ${on ? 'bg-rose-500 text-white ring-rose-500' : 'bg-amber-400/10 text-amber-200 ring-amber-400/30 hover:bg-amber-400/20'}">${on ? '✓ ' : ''}${label}</button>`;
+    const link = (k, label) => `<button data-chip="${k}" class="px-1 text-zinc-400 underline-offset-2 hover:text-zinc-200 hover:underline">${label}</button>`;
+    $('tr-chips').innerHTML = groups.size
+      ? `<span class="mr-1 font-medium text-zinc-300">Sugestões</span>${[...groups].map(([k, g]) => chip(k, `${k} <span class="opacity-70">${g.n}</span>`, g.cut === g.n)).join('')}<span class="ml-auto flex gap-1">${link('*all', 'Selecionar todas')}${nCut ? link('*none', 'Limpar') : ''}</span>`
+      : `<span class="text-zinc-500">Nenhum vício sugerido. Clique nas palavras que quiser cortar.</span>${nCut ? `<span class="ml-auto">${link('*none', 'Limpar')}</span>` : ''}`;
+  }
+  const box = $('tr-text');
+  const key = done ? JSON.stringify(t.words.map((w) => w.cut)) + t.words.length + t.source : '';
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  if (!done) return box.replaceChildren();
+  if (!t.words.length) return (box.textContent = 'Nenhuma fala encontrada.');
+  box.replaceChildren(
+    ...t.words.flatMap((w, i) => {
+      const b = document.createElement('button');
+      b.dataset.word = String(i);
+      b.textContent = w.hes ? '[hesitação]' : w.text;
+      if (w.man) b.title = 'Corte feito na onda · clique para tirar';
+      b.title = w.cut ? 'Vai sair · clique para manter' : w.sug ? 'Sugerido · clique para cortar' : 'Clique para cortar';
+      b.className = `rounded px-0.5 transition ${w.cut ? 'bg-rose-500/25 text-rose-300 line-through hover:bg-rose-500/35' : w.sug ? 'bg-amber-400/15 text-amber-200 hover:bg-amber-400/25' : 'hover:bg-white/10'} ${w.hes || w.man ? 'text-xs italic' : ''}`;
+      return [b, document.createTextNode(' ')];
+    }),
+  );
+}
+
+function renderAi(s, on) {
+  show($('ai-panel'), on);
+  if (!on) return;
+  if (document.activeElement !== $('ai-key') && $('ai-key').value !== s.aiKey) $('ai-key').value = s.aiKey;
+  // Seletor de modelo: "Automático" + os modelos que a chave pode usar (ou o salvo, se a lista falhou).
+  const models = s.aiModels.length ? s.aiModels : s.aiModel ? [{ id: s.aiModel, label: s.aiModel }] : [];
+  fillSelect($('ai-model'), [{ id: '', label: 'Automático (o Flash-Lite mais novo da sua chave)' }, ...models], s.aiModel, '');
+  $('ai-model').disabled = !s.aiKey;
+  $('ai-model-hint').textContent = !s.aiKey ? 'Cole a chave para ver os modelos.'
+    : s.aiModelsStatus === 'loading' ? 'Buscando modelos…'
+    : s.aiModelsStatus === 'error' ? 'Não consegui listar os modelos com esta chave.'
+    : s.aiModels.length ? `${s.aiModels.length} modelos disponíveis.` : '';
+  const hasText = s.tr.status === 'done' && s.tr.words.some((w) => !w.hes);
+  const working = s.ai.status === 'working';
+  $('btn-ai').disabled = working || !hasText;
+  $('ai-label').textContent = working ? 'Gerando…' : s.ai.status === 'done' ? 'Sugerir de novo' : 'Sugerir título e descrição';
+  $('ai-hint').textContent = !hasText
+    ? 'Transcreva o vídeo na etapa 2 (Vícios de linguagem) para gerar o título e a descrição.'
+    : !s.aiKey
+      ? 'Cole sua chave do Gemini no botão "Chave do Gemini" para começar.'
+      : 'Usa a transcrição da etapa 2. Você pode editar o resultado antes de copiar.';
+  show($('ai-result'), s.ai.status === 'done');
+  if (s.ai.status === 'done' && $('ai-result').dataset.key !== s.ai.title + s.ai.description) {
+    $('ai-result').dataset.key = s.ai.title + s.ai.description;
+    $('ai-title').value = s.ai.title;
+    $('ai-desc').value = s.ai.description;
+  }
 }
 
 function fillSelect(sel, items, value, fallback) {
@@ -1734,6 +2759,10 @@ const { Recorder, fileName, formatTime, supportsMp4 } = mod_recorder;
 const ui = mod_ui;
 const { openPip, updatePip, closePip, pipWindow } = mod_pip;
 const { findHighlights, renderHighlights, ticker, mergeVideos } = mod_highlights;
+const { transcribe, isSuggested, keepClips, norm, parseFillers, DEFAULT_FILLERS } = mod_transcribe;
+const { suggestTitle, listModels } = mod_gemini;
+const { cutExact } = mod_cutter;
+const { showWave, destroyWave } = mod_wave;
 const { loadSettings, saveSettings, saveBackgroundFile, loadBackgroundFile } = mod_settings;
 
 const { $ } = ui;
@@ -2128,9 +3157,14 @@ function newRecording() {
   if (state.blobUrlV) URL.revokeObjectURL(state.blobUrlV);
   revokeHighlights();
   revokeMerged();
+  revokeImports();
+  if (state.clean) URL.revokeObjectURL(state.clean.url);
+  trBlob = null;
+  trPeaks = null;
+  destroyWave();
   lastBlob = null;
   lastBlobV = null;
-  update({ blobUrl: null, fileName: '', blobUrlV: null, fileNameV: '', hlStatus: 'idle', hlProgress: 0, preview: 'main', mergeOrder: [], merged: null, mergeStatus: 'idle' });
+  update({ blobUrl: null, fileName: '', blobUrlV: null, fileNameV: '', hlStatus: 'idle', hlProgress: 0, preview: 'main', mergeOrder: [], merged: null, mergeStatus: 'idle', imports: [], clean: null, cleanStatus: 'idle', tr: { status: 'idle', phase: '', progress: 0, source: '', words: [], duration: 0 }, studioStep: 1, ai: { status: 'idle', title: '', description: '' } });
   ui.setTimer('00:00');
   setStatus('configurando');
   acquireCamAndMic();
@@ -2173,6 +3207,8 @@ async function mergeOutputs() {
   if (state.mergeStatus === 'working') return;
   const urls = {
     main: state.blobUrl, vertical: state.blobUrlV, 'hl-desktop': state.hl.desktop?.url, 'hl-mobile': state.hl.mobile?.url,
+    clean: state.clean?.url,
+    ...Object.fromEntries(state.imports.map((v) => [v.key, v.url])),
   };
   const list = state.mergeOrder.map((k) => urls[k]).filter(Boolean);
   if (list.length < 2) return;
@@ -2189,6 +3225,274 @@ async function mergeOutputs() {
   }
 }
 $('btn-merge').addEventListener('click', mergeOutputs);
+
+// Importar vídeos do computador para o Estúdio (ficam só na memória desta aba).
+let importCount = 0;
+$('import-file').addEventListener('change', (e) => {
+  const files = [...e.target.files].filter((f) => f.type.startsWith('video/'));
+  e.target.value = '';
+  if (!files.length) return;
+  const added = files.map((f) => {
+    const base = f.name.replace(/\.[^.]+$/, '');
+    return { key: `imp-${++importCount}`, label: base.length > 18 ? `${base.slice(0, 17)}…` : base, url: URL.createObjectURL(f), name: f.name };
+  });
+  update({ imports: [...state.imports, ...added], preview: added[0].key });
+});
+// ---------- Transcrição e corte de vícios (Estúdio) ----------
+// Transcreve o vídeo que está no player; marca os vícios; "Cortar vícios" gera um MP4 sem eles.
+let trBlob = null;
+let trPeaks = null; // picos do áudio para a onda
+let manualId = 0;
+function currentOutput() {
+  const urls = {
+    main: [state.blobUrl, state.fileName], vertical: [state.blobUrlV, state.fileNameV],
+    'hl-desktop': [state.hl.desktop?.url, state.hl.desktop?.name], 'hl-mobile': [state.hl.mobile?.url, state.hl.mobile?.name],
+    clean: [state.clean?.url, state.clean?.name], merged: [state.merged?.url, state.merged?.name],
+    ...Object.fromEntries(state.imports.map((v) => [v.key, [v.url, v.name]])),
+  };
+  const key = urls[state.preview]?.[0] ? state.preview : 'main';
+  return { key, url: urls[key][0], name: urls[key][1] || state.fileName };
+}
+async function onTranscribe() {
+  if (state.tr.status === 'working') return;
+  if (!state.aiKey) {
+    // A transcrição usa o Gemini: sem chave, leva até o campo da chave (etapa 4).
+    ui.toast('Cole sua chave do Gemini para transcrever.');
+    update({ studioStep: 4 });
+    $('ai-settings').open = true;
+    $('ai-key').focus();
+    return;
+  }
+  const out = currentOutput();
+  if (!out.url) return;
+  update({ tr: { ...state.tr, status: 'working', phase: 'audio', progress: 0, source: out.key, note: null, startedAt: Date.now() } });
+  try {
+    trBlob = await (await fetch(out.url)).blob();
+    const videoMs = await videoDuration(out.url);
+    trAbort = new AbortController();
+    const r = await transcribe(trBlob, ({ phase, progress, note, done, total }) =>
+      update({ tr: { ...state.tr, phase, progress, done, total, note: note === undefined ? state.tr.note : note } }), {
+      key: state.aiKey, model: state.aiModel, fillers: state.fillers, signal: trAbort.signal,
+    });
+    // Vícios só ficam sugeridos (destacados); nada é cortado até você selecionar.
+    const words = suggest(r.words.map((w) => ({ ...w, cut: false })));
+    trPeaks = r.peaks;
+    // A duração do corte é a do vídeo (não a do áudio lido), para o corte nunca encurtar o resto.
+    update({ tr: { ...state.tr, status: 'done', words, duration: Math.max(videoMs, r.duration), sourceName: out.name, model: r.model, note: null } });
+    if (r.model && state.aiModel && r.model !== state.aiModel) ui.toast(`O ${state.aiModel} estava sobrecarregado; a transcrição usou o ${r.model}.`, { timeout: 10000 });
+  } catch (e) {
+    console.error(e);
+    update({ tr: { ...state.tr, status: 'idle' } });
+    if (trAbort?.signal.aborted) return ui.toast('Transcrição cancelada. Os trechos já prontos ficam guardados.');
+    // Mostra o erro de verdade (ajuda a descobrir o que houve).
+    const msg = String(e?.message || e || 'erro desconhecido').slice(0, 160);
+    ui.toast(`Não foi possível transcrever: ${msg}`, { timeout: 15000 });
+  }
+}
+$('btn-transcribe').addEventListener('click', onTranscribe);
+let trAbort = null;
+$('btn-tr-cancel').addEventListener('click', () => trAbort?.abort());
+// Cronômetro da transcrição (atualiza o texto do botão a cada segundo).
+setInterval(() => {
+  if (state.tr.status === 'working') update({ tr: { ...state.tr } });
+}, 1000);
+$('btn-retranscribe').addEventListener('click', onTranscribe);
+// Duração real do vídeo (MP4 do navegador às vezes diz "infinito" até buscar o fim).
+async function videoDuration(url) {
+  const v = Object.assign(document.createElement('video'), { src: url, preload: 'metadata', muted: true });
+  const once = (ev) => new Promise((r) => v.addEventListener(ev, r, { once: true }));
+  await once('loadedmetadata');
+  if (!Number.isFinite(v.duration)) {
+    v.currentTime = 1e9;
+    await once('seeked');
+  }
+  const ms = Number.isFinite(v.duration) ? Math.round(v.duration * 1000) : 0;
+  v.removeAttribute('src');
+  v.load();
+  return ms;
+}
+// Marca as sugestões com a sua lista: palavras soltas e expressões ("tipo assim") inteiras.
+function suggest(words) {
+  const list = parseFillers(state.fillers);
+  const multi = list.filter((f) => f.includes(' ')).map((f) => f.split(/\s+/));
+  const out = words.map((w) => ({ ...w, sug: !!w.fil || isSuggested(w, list) }));
+  for (const seq of multi) {
+    for (let i = 0; i + seq.length <= out.length; i++) {
+      if (seq.every((x, j) => norm(out[i + j].text) === x)) for (let j = 0; j < seq.length; j++) out[i + j].sug = true;
+    }
+  }
+  return out;
+}
+$('tr-fillers').addEventListener('change', (e) => {
+  update({ fillers: e.target.value.trim() || DEFAULT_FILLERS });
+  if (state.tr.status === 'done') update({ tr: { ...state.tr, words: suggest(state.tr.words) } });
+});
+$('tr-text').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-word]');
+  if (!b || state.cleanStatus === 'working') return;
+  const i = Number(b.dataset.word);
+  // Corte manual (feito na onda) desmarcado some; palavra normal só alterna.
+  const words = state.tr.words.flatMap((w, k) => (k !== i ? [w] : w.man ? [] : [{ ...w, cut: !w.cut }]));
+  if (state.tr.words[i].man) return update({ tr: { ...state.tr, words } });
+  update({ tr: { ...state.tr, words } });
+  // Ao marcar, toca só aquele trecho (com um respiro antes e depois) para você conferir.
+  if (words[i].cut) previewSpan(words[i]);
+});
+// ---------- Onda de áudio (revisão) ----------
+// Regiões = palavras marcadas para cortar (id w-<índice>). Mover borda muda o tempo da palavra;
+// arrastar na onda cria um corte manual "[corte]"; clicar numa região toca o trecho.
+const wordId = (i) => `w-${i}`;
+function syncWave(s) {
+  const on = s.status === 'finalizado' && s.studioStep === 2 && s.tr.status === 'done' && trPeaks;
+  if (!on) return;
+  const cuts = s.tr.words.map((w, i) => w.cut && { id: wordId(i), start: w.start, end: w.end }).filter(Boolean);
+  showWave($('tr-wave'), trPeaks, s.tr.duration, cuts, {
+    onChange: (id, start, end) => {
+      const i = Number(id.slice(2));
+      const words = state.tr.words.map((w, k) => (k === i ? { ...w, start: Math.round(start), end: Math.round(end) } : w));
+      update({ tr: { ...state.tr, words } });
+    },
+    onCreate: (start, end) => {
+      const w = { text: '[corte]', start: Math.round(start), end: Math.round(end), cut: true, man: true, id: ++manualId };
+      const words = [...state.tr.words, w].sort((a, b) => a.start - b.start);
+      update({ tr: { ...state.tr, words } });
+    },
+    onClick: (id) => {
+      const w = state.tr.words[Number(id.slice(2))];
+      if (w) previewSpan(w);
+    },
+    onSeek: (ms) => {
+      if (state.preview !== state.tr.source) update({ preview: state.tr.source });
+      $('result').currentTime = ms / 1000;
+    },
+  }).catch((e) => {
+    console.warn('Onda indisponível.', e);
+    $('tr-wave').textContent = 'Não consegui carregar a onda de áudio.';
+  });
+}
+subscribe(syncWave);
+
+let previewStop = null;
+function previewSpan(w) {
+  if (state.preview !== state.tr.source) update({ preview: state.tr.source });
+  const v = $('result');
+  v.removeEventListener('timeupdate', previewStop);
+  const stopAt = (w.end + 400) / 1000;
+  previewStop = () => {
+    if (v.currentTime >= stopAt) {
+      v.pause();
+      v.removeEventListener('timeupdate', previewStop);
+    }
+  };
+  const go = () => {
+    v.currentTime = Math.max(0, (w.start - 400) / 1000);
+    v.addEventListener('timeupdate', previewStop);
+    v.play().catch(() => {});
+  };
+  if (v.readyState >= 1) go();
+  else v.addEventListener('loadedmetadata', go, { once: true });
+}
+$('tr-chips').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-chip]');
+  if (!b || state.cleanStatus === 'working') return;
+  const c = b.dataset.chip;
+  let words = state.tr.words;
+  if (c === '*all') words = words.map((w) => ({ ...w, cut: w.cut || w.sug }));
+  else if (c === '*none') words = words.map((w) => ({ ...w, cut: false }));
+  else {
+    const group = words.filter((w) => w.sug && norm(w.text) === c);
+    const on = !group.every((w) => w.cut);
+    words = words.map((w) => (w.sug && norm(w.text) === c ? { ...w, cut: on } : w));
+  }
+  update({ tr: { ...state.tr, words } });
+});
+$('btn-clean').addEventListener('click', () => cutFillers());
+async function cutFillers(force = false) {
+  if (state.cleanStatus === 'working' || !trBlob) return;
+  const clips = keepClips(state.tr.words, state.tr.duration);
+  if (!clips.length) return ui.toast('Não sobrou nada para manter.');
+  const kept = clips.reduce((a, c) => a + c.end - c.start, 0);
+  if (!force && kept < state.tr.duration * 0.5) {
+    return ui.toast('Isso cortaria mais da metade do vídeo. Confira a seleção.', { action: { label: 'Cortar mesmo assim', onClick: () => cutFillers(true) } });
+  }
+  update({ cleanStatus: 'working', cleanProgress: 0, cleanPhase: 'load' });
+  try {
+    let blob;
+    try {
+      // Corte exato pelo ffmpeg (no navegador). Se ele não carregar, usa o modo antigo (toca e grava).
+      blob = await cutExact(trBlob, clips, ({ phase, progress }) => update({ cleanPhase: phase, cleanProgress: progress ?? 0 }));
+    } catch (e) {
+      console.warn('ffmpeg indisponível, cortando em tempo real.', e);
+      ui.toast(`Corte exato indisponível (${String(e.message || e).slice(0, 80)}). Cortando no modo em tempo real.`, { timeout: 10000 });
+      update({ cleanPhase: 'cut', cleanProgress: 0 });
+      blob = await renderHighlights(trBlob, clips, (p) => update({ cleanProgress: p }), { fade: 0 });
+    }
+    if (state.clean) URL.revokeObjectURL(state.clean.url);
+    const name = (state.tr.sourceName || state.fileName).replace(/\.[^.]+$/, '') + '-sem-vicios.mp4';
+    update({ cleanStatus: 'idle', clean: { url: URL.createObjectURL(blob), name }, preview: 'clean' });
+  } catch (e) {
+    console.error(e);
+    update({ cleanStatus: 'idle' });
+    ui.toast('Não foi possível cortar os vícios.');
+  }
+}
+
+function revokeImports() {
+  for (const v of state.imports) URL.revokeObjectURL(v.url);
+}
+
+// ---------- Estúdio em etapas ----------
+const goStep = (n) => update({ studioStep: Math.min(4, Math.max(1, n)) });
+document.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => goStep(Number(b.dataset.step))));
+$('step-prev').addEventListener('click', () => goStep(state.studioStep - 1));
+$('step-next').addEventListener('click', () => goStep(state.studioStep + 1));
+
+// ---------- Etapa 4: título e descrição (Gemini) ----------
+$('ai-key').addEventListener('change', (e) => {
+  update({ aiKey: e.target.value.trim(), aiModels: [], aiModelsStatus: 'idle' });
+  loadAiModels();
+});
+$('ai-model').addEventListener('change', (e) => update({ aiModel: e.target.value }));
+// Busca a lista ao abrir os ajustes do Gemini (uma vez por chave).
+$('ai-settings').addEventListener('toggle', () => {
+  if ($('ai-settings').open && state.aiModelsStatus === 'idle') loadAiModels();
+});
+async function loadAiModels() {
+  if (!state.aiKey || state.aiModelsStatus === 'loading') return;
+  update({ aiModelsStatus: 'loading' });
+  try {
+    const models = (await listModels(state.aiKey)).sort((a, b) => a.label.localeCompare(b.label));
+    update({ aiModels: models, aiModelsStatus: 'ok' });
+  } catch (e) {
+    console.error(e);
+    update({ aiModelsStatus: 'error' });
+  }
+}
+$('btn-ai').addEventListener('click', async () => {
+  if (state.ai.status === 'working') return;
+  if (!state.aiKey) {
+    $('ai-settings').open = true;
+    $('ai-key').focus();
+    return;
+  }
+  const text = state.tr.words.filter((w) => !w.hes && !w.cut).map((w) => w.text).join(' ');
+  update({ ai: { ...state.ai, status: 'working' } });
+  try {
+    const r = await suggestTitle(state.aiKey, text, state.aiModel);
+    update({ ai: { status: 'done', ...r } });
+  } catch (e) {
+    console.error(e);
+    update({ ai: { ...state.ai, status: state.ai.title ? 'done' : 'idle' } });
+    ui.toast(`Não foi possível gerar: ${String(e.message || e).slice(0, 160)}`, { timeout: 12000 });
+  }
+});
+document.querySelectorAll('[data-copy]').forEach((b) =>
+  b.addEventListener('click', async (e) => {
+    e.preventDefault();
+    await navigator.clipboard.writeText($(b.dataset.copy).value).catch(() => {});
+    ui.toast('Copiado.');
+  }),
+);
 
 // RF14: aviso antes de fechar com vídeo não baixado (ou gravação em andamento).
 window.addEventListener('beforeunload', (e) => {
@@ -2227,6 +3531,14 @@ $('auto-switch').addEventListener('change', (e) => {
   applyAutoSwitch();
 });
 $('btn-new').addEventListener('click', newRecording);
+// Abrir o Estúdio sem gravar: desliga câmera e microfone e vai para a etapa Mídia.
+$('btn-studio').addEventListener('click', () => {
+  if (state.status !== 'configurando') return;
+  releaseAll();
+  downloaded = true; // nada gravado para perder
+  update({ fileName: fileName('mp4'), studioStep: 1, preview: '' });
+  setStatus('finalizado');
+});
 $('btn-pip').addEventListener('click', openMiniBar);
 $('btn-highlights').addEventListener('click', makeHighlights);
 // Mudar qualquer opção depois de gerar volta o botão para "Gerar" (o arquivo anterior é descartado).

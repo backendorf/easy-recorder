@@ -4,7 +4,7 @@ const KEY = 'gravador:ajustes:v1';
 const SAVED = [
   'layout', 'bubbleCorner', 'bubbleSize', 'camShape', 'camBorder', 'splitRatio',
   'camZoom', 'zoomAmount', 'zoomSpeed', 'bgMode', 'bgColor', 'bgFileName',
-  'tabAudio', 'micOn', 'camId', 'micId', 'vertical', 'autoSwitch', 'hlPre', 'hlPost', 'hlSens', 'hlFormat',
+  'tabAudio', 'micOn', 'camId', 'micId', 'vertical', 'autoSwitch', 'hlPre', 'hlPost', 'hlSens', 'hlFormat', 'fillers', 'aiKey', 'aiModel',
 ];
 
 export function loadSettings() {

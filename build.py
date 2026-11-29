@@ -1,7 +1,7 @@
 # Junta src/index.html + src/js/*.js num único index.html (o app inteiro, pronto pro Cloudflare Pages).
 import re, os
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-order = ['state', 'media', 'layouts', 'compositor', 'background', 'recorder', 'highlights', 'pip', 'settings', 'ui', 'main']
+order = ['state', 'media', 'layouts', 'compositor', 'background', 'recorder', 'highlights', 'gemini', 'cutter', 'transcribe', 'wave', 'pip', 'settings', 'ui', 'main']
 out = []
 for m in order:
     src = open(f'src/js/{m}.js').read()

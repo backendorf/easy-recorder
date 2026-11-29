@@ -88,3 +88,31 @@ Checklist manual com os critérios CA01–CA14 da spec, em Chrome e Firefox, reg
 
 - Por decisão do Davi, por enquanto só a versão de **arquivo único**: `build.py` junta `index.html` + `js/*.js` em `easy-recorder.html` e na cópia `cloudflare-minimo/index.html`, que é o que vai para o Pages.
 - A versão em vários arquivos (CSS compilado, `_headers` com CSP) ficou de lado; o script `build_deploy.py` continua no projeto caso ela volte.
+
+## 9. Estúdio: transcrição e vícios (RF26, RF27)
+
+- `js/transcribe.js` importa o Transformers.js do CDN (`@huggingface/transformers@3`) só quando você clica em Transcrever. Modelo `onnx-community/whisper-base_timestamped` (multilíngue, tempos por palavra), WebGPU (encoder fp32, decoder q4) com fallback WASM (q8).
+- Áudio: `decodeAudioData` num `AudioContext` de 16 kHz, misturado em mono. Whisper com `language: 'portuguese'`, `return_timestamps: 'word'`, blocos de 30 s.
+- Vícios: lista fixa em português + variações alongadas ("éé", "hmm"); "é" sozinho e "um" ficam de fora por serem palavras normais.
+- Corte: `keepClips` calcula os trechos a manter e reaproveita `renderHighlights` com `fade: 0` (corte seco, tempo real).
+- Risco: o Whisper às vezes "limpa" hesitações como "éé" e não as escreve; essas não dá pra cortar por transcrição.
+
+## 10. Estúdio em etapas e Gemini (RF30, RF31)
+
+- `state.studioStep` (1–4) decide qual painel aparece; o dock com as saídas fica fixo.
+- `js/gemini.js`: `fetch` para `generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent` com o cabeçalho `x-goog-api-key` (a chave não vai na URL). Tenta `gemini-flash-latest` e, se não existir, `gemini-2.5-flash`. Pede resposta em JSON (`responseMimeType`).
+- A chave fica no localStorage (`aiKey`), digitada pelo usuário. Exceção consciente ao "nada sai do navegador": só o texto, e só quando o usuário clica.
+
+## 11. Transcrição pelo Gemini (substitui o Whisper)
+
+- Sai o Transformers.js/Whisper (e o download de ~80 MB). `transcribe.js` agora: extrai o áudio (decodeAudioData ou captura tocando o vídeo), mede o volume (`energyDb`), divide em blocos de ~2 min no silêncio mais próximo (`splitPoints`), codifica cada bloco em WAV 16 bits base64 (~4 MB, abaixo do limite inline de 20 MB, então não precisa da Files API) e chama `transcribeChunk` (`gemini.js`), 3 blocos em paralelo.
+- `transcribeChunk`: `generateContent` com `inlineData` audio/wav + pedido de transcrição literal (sem limpar hesitações, com a lista do usuário), `temperature: 0` e `responseSchema` `{ words: [{ text, start, end, filler }] }`. Os tempos voltam relativos ao bloco e recebem o início do bloco.
+- Depois: o detector de hesitações e o ajuste de bordas pelo volume (seção 9) continuam iguais. `filler: true` do Gemini também vira sugestão.
+- Risco: os tempos do Gemini são aproximados; o ajuste pelo áudio compensa até ~0,2 s. Custo: cota da chave do usuário.
+
+## 12. Corte exato e onda (RF33, RF34)
+
+- `js/cutter.js`: usa só o núcleo single-thread `@ffmpeg/core@0.12.6` (UMD), baixado como texto e colado num worker próprio criado de um blob (código do núcleo + protocolo), com o wasm enviado como bytes (`wasmBinary`): sem importScripts de blob, então funciona também em file://, com um protocolo simples load/write/exec/read/delete. Sem o pacote `@ffmpeg/ffmpeg`, cujo worker vinha do CDN e era recusado pelo navegador ("cross-origin redirects of the top-level worker script"). Comando: `-filter_complex` com `trim`/`atrim` + `setpts`/`asetpts` por trecho e `concat`, `libx264 -preset ultrafast -crf 20`, `aac 192k`, `+faststart`. Progresso pelo evento `progress`.
+- Single-thread porque o Cloudflare Pages não manda COOP/COEP sem configuração extra; mais lento que o multithread, mas funciona em qualquer lugar.
+- `js/wave.js`: `wavesurfer.js@7` (ESM) com os picos calculados na transcrição (100/s), sem decodificar o MP4 de novo. Regiões com id `w-<índice da palavra>`; o app recria as regiões a partir do estado a cada mudança (fonte única = `state.tr.words`).
+- Riscos: ffmpeg.wasm é pesado (~30 MB na primeira vez) e recodifica em uma thread (vídeo 1080p pode levar mais que a duração). Por isso a reserva em tempo real continua.

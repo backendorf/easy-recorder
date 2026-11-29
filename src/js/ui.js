@@ -1,6 +1,7 @@
 // Tudo que mexe no DOM: renderização por estado, avisos, medidor, contagem.
 import { LAYOUTS } from './layouts.js';
 import { pipSupported } from './pip.js';
+import { norm, keepClips } from './transcribe.js';
 
 export const $ = (id) => document.getElementById(id);
 const show = (el, on) => (el.hidden = !on);
@@ -26,7 +27,7 @@ export function render(s) {
   $('btn-screen').classList.toggle('text-rose-400', !s.hasScreen);
   show($('btn-record'), setup);
   show($('btn-cancel'), st === 'contagem');
-  show($('timer'), live || st === 'finalizado');
+  show($('timer'), live || (st === 'finalizado' && !!s.blobUrl));
   show($('btn-pause'), st === 'gravando');
   show($('btn-resume'), st === 'pausado');
   show($('btn-stop'), live);
@@ -34,7 +35,26 @@ export function render(s) {
   show($('outputs'), st === 'finalizado');
   if (st === 'finalizado') renderOutputs(s);
   const fin = st === 'finalizado';
-  show($('hl-panel'), fin);
+  // Estúdio em etapas: cada painel aparece na sua etapa.
+  const step = s.studioStep;
+  show($('studio-steps'), fin);
+  document.querySelectorAll('[data-step]').forEach((b) => {
+    if (Number(b.dataset.step) === step) b.setAttribute('aria-current', 'step');
+    else b.removeAttribute('aria-current');
+  });
+  $('step-prev').disabled = step <= 1;
+  $('step-next').disabled = step >= 4;
+  show($('media-panel'), fin && step === 1);
+  show($('btn-studio'), setup);
+  // Sem nenhum vídeo ainda (Estúdio aberto sem gravar): "Importar vídeo" vira a ação principal.
+  const empty = fin && !outputsOf(s).length;
+  $('btn-import').classList.toggle('!bg-white', empty);
+  $('btn-import').classList.toggle('!text-zinc-900', empty);
+  $('btn-import').classList.toggle('!h-9', empty);
+  $('media-hint').textContent = empty
+    ? 'Nenhum vídeo ainda. Importe um ou mais vídeos do computador para começar a editar.'
+    : 'Seus vídeos ficam na barra acima: ▶ mostra no player, ↓ baixa. Traga outros vídeos do computador para editar junto.';
+  show($('hl-panel'), fin && step === 3 && !!s.blobUrl); // highlights usam a voz gravada aqui
   const hasV = !!s.blobUrlV;
   document.querySelectorAll('[data-hl-format]').forEach((b) => {
     const isMobile = b.dataset.hlFormat === 'mobile';
@@ -48,7 +68,10 @@ export function render(s) {
   // Juntar vídeos: aparece no fim quando há mais de um vídeo.
   const outs = fin ? outputsOf(s) : [];
   const picked = s.mergeOrder.filter((k) => outs.some((o) => o.key === k));
-  show($('merge-panel'), outs.filter((o) => o.key !== 'merged').length > 1);
+  show($('merge-panel'), fin && step === 3);
+  renderAi(s, fin && step === 4);
+  show($('studio-tag'), fin);
+  renderTranscript(s, fin, outs);
   $('btn-merge').disabled = s.mergeStatus === 'working' || picked.length < 2;
   $('merge-label').textContent =
     s.mergeStatus === 'working' ? `Juntando ${Math.round(s.mergeProgress * 100)}%` : picked.length >= 2 ? `Juntar ${picked.length}` : 'Juntar';
@@ -126,6 +149,8 @@ function outputsOf(s) {
     s.blobUrlV && { key: 'vertical', label: 'Celular', url: s.blobUrlV, name: s.fileNameV },
     s.hl.desktop && { key: 'hl-desktop', label: 'Highlights', url: s.hl.desktop.url, name: s.hl.desktop.name },
     s.hl.mobile && { key: 'hl-mobile', label: 'Highlights celular', url: s.hl.mobile.url, name: s.hl.mobile.name },
+    ...s.imports,
+    s.clean && { key: 'clean', label: 'Sem vícios', url: s.clean.url, name: s.clean.name },
     s.merged && { key: 'merged', label: 'Juntado', url: s.merged.url, name: s.merged.name },
   ].filter(Boolean);
 }
@@ -137,7 +162,7 @@ function renderOutputs(s) {
   const list = outputsOf(s);
   const active = list.some((o) => o.key === s.preview) ? s.preview : list[0]?.key;
   const order = s.mergeOrder;
-  const picking = list.length > 1;
+  const picking = list.length > 1 && s.studioStep === 3; // bolinhas de ordem só na etapa de juntar
   const key = JSON.stringify([list.map((o) => o.url), active, order, picking]);
   const box = $('outputs');
   if (box.dataset.key === key) return;
@@ -159,6 +184,116 @@ function renderOutputs(s) {
       return el;
     }),
   );
+}
+
+const TR_PHASE = { audio: 'Lendo áudio', ffload: 'Carregando o leitor de áudio', transcribe: 'Transcrevendo com o Gemini' };
+function renderTranscript(s, fin, outs) {
+  const t = s.tr;
+  show($('tr-panel'), fin && s.studioStep === 2);
+  if (document.activeElement !== $('tr-fillers') && $('tr-fillers').value !== s.fillers) $('tr-fillers').value = s.fillers;
+  const working = t.status === 'working';
+  const done = t.status === 'done';
+  const busy = working || s.cleanStatus === 'working';
+  // Passo 1 aparece até ter uma transcrição; depois vira "Transcrever de novo" discreto no rodapé.
+  show($('tr-step1'), !done);
+  $('btn-transcribe').disabled = busy;
+  $('btn-retranscribe').disabled = busy;
+  // Sobrecarga do Gemini: mostra que está esperando para tentar de novo, ou que trocou de modelo.
+  const n = working && t.note;
+  $('tr-hint').innerHTML = !n
+    ? 'Transcreve o vídeo que está no player com o Gemini (sua chave, na etapa 4) e sugere os vícios para você revisar. Nada é cortado sem você escolher.<br><span class="text-zinc-500">O áudio do vídeo é enviado ao Google para a transcrição.</span>'
+    : n.type === 'retry'
+      ? `<span class="text-amber-300">O Gemini (${n.model}) está sobrecarregado. Tentando de novo em ${Math.round(n.wait / 1000)} s (tentativa ${n.attempt} de 4)…</span>`
+      : `<span class="text-amber-300">Trocando para o modelo ${n.model}…</span>`;
+  const el = working && t.startedAt ? Math.floor((Date.now() - t.startedAt) / 1000) : 0;
+  const clock = `${Math.floor(el / 60)}:${String(el % 60).padStart(2, '0')}`;
+  $('tr-label').textContent = !working
+    ? 'Transcrever'
+    : t.phase === 'transcribe' && t.total
+      ? `Transcrevendo ${t.done}/${t.total} blocos · ${clock}`
+      : `${TR_PHASE[t.phase] || 'Transcrevendo'}${t.progress > 0 ? ` ${Math.round(t.progress * 100)}%` : '…'} · ${clock}`;
+  show($('btn-tr-cancel'), working);
+  const nCut = t.words.filter((w) => w.cut).length;
+  const nSug = t.words.filter((w) => w.sug).length;
+  const cutMs = t.duration ? t.duration - keepClips(t.words, t.duration).reduce((a, c) => a + c.end - c.start, 0) : 0;
+  const secs = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+  const src = outs.find((o) => o.key === t.source);
+  $('tr-source').textContent = done && src ? `· ${src.label}${t.model ? ` · ${t.model}` : ''}` : '';
+  show($('tr-review'), done);
+  show($('tr-step3'), done);
+  $('tr-summary').textContent = nCut
+    ? `${nCut} trecho${nCut === 1 ? '' : 's'} · ${secs(cutMs)} vão sair de ${secs(t.duration)}`
+    : nSug ? 'Nada selecionado ainda' : 'Nenhum vício encontrado';
+  $('btn-clean').disabled = s.cleanStatus === 'working' || !nCut || working;
+  $('clean-label').textContent = s.cleanStatus === 'working'
+    ? s.cleanPhase === 'load' ? 'Carregando o cortador…' : `Cortando ${Math.round(s.cleanProgress * 100)}%`
+    : nCut ? `Cortar ${nCut} trecho${nCut === 1 ? '' : 's'}` : 'Selecione o que cortar';
+  // Sugestões agrupadas pela palavra: um chip por vício, com a contagem.
+  const groups = new Map();
+  for (const w of done ? t.words : []) {
+    if (!w.sug) continue;
+    const k = norm(w.text);
+    const g = groups.get(k) || { n: 0, cut: 0 };
+    g.n += 1;
+    g.cut += w.cut ? 1 : 0;
+    groups.set(k, g);
+  }
+  const chipKey = JSON.stringify([...groups]) + nCut;
+  if ($('tr-chips').dataset.key !== chipKey) {
+    $('tr-chips').dataset.key = chipKey;
+    const chip = (k, label, on) =>
+      `<button data-chip="${k}" aria-pressed="${on}" title="${on ? 'Manter todos' : 'Cortar todos'}" class="flex h-7 items-center gap-1 rounded-full px-2.5 font-medium ring-1 transition ${on ? 'bg-rose-500 text-white ring-rose-500' : 'bg-amber-400/10 text-amber-200 ring-amber-400/30 hover:bg-amber-400/20'}">${on ? '✓ ' : ''}${label}</button>`;
+    const link = (k, label) => `<button data-chip="${k}" class="px-1 text-zinc-400 underline-offset-2 hover:text-zinc-200 hover:underline">${label}</button>`;
+    $('tr-chips').innerHTML = groups.size
+      ? `<span class="mr-1 font-medium text-zinc-300">Sugestões</span>${[...groups].map(([k, g]) => chip(k, `${k} <span class="opacity-70">${g.n}</span>`, g.cut === g.n)).join('')}<span class="ml-auto flex gap-1">${link('*all', 'Selecionar todas')}${nCut ? link('*none', 'Limpar') : ''}</span>`
+      : `<span class="text-zinc-500">Nenhum vício sugerido. Clique nas palavras que quiser cortar.</span>${nCut ? `<span class="ml-auto">${link('*none', 'Limpar')}</span>` : ''}`;
+  }
+  const box = $('tr-text');
+  const key = done ? JSON.stringify(t.words.map((w) => w.cut)) + t.words.length + t.source : '';
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  if (!done) return box.replaceChildren();
+  if (!t.words.length) return (box.textContent = 'Nenhuma fala encontrada.');
+  box.replaceChildren(
+    ...t.words.flatMap((w, i) => {
+      const b = document.createElement('button');
+      b.dataset.word = String(i);
+      b.textContent = w.hes ? '[hesitação]' : w.text;
+      if (w.man) b.title = 'Corte feito na onda · clique para tirar';
+      b.title = w.cut ? 'Vai sair · clique para manter' : w.sug ? 'Sugerido · clique para cortar' : 'Clique para cortar';
+      b.className = `rounded px-0.5 transition ${w.cut ? 'bg-rose-500/25 text-rose-300 line-through hover:bg-rose-500/35' : w.sug ? 'bg-amber-400/15 text-amber-200 hover:bg-amber-400/25' : 'hover:bg-white/10'} ${w.hes || w.man ? 'text-xs italic' : ''}`;
+      return [b, document.createTextNode(' ')];
+    }),
+  );
+}
+
+function renderAi(s, on) {
+  show($('ai-panel'), on);
+  if (!on) return;
+  if (document.activeElement !== $('ai-key') && $('ai-key').value !== s.aiKey) $('ai-key').value = s.aiKey;
+  // Seletor de modelo: "Automático" + os modelos que a chave pode usar (ou o salvo, se a lista falhou).
+  const models = s.aiModels.length ? s.aiModels : s.aiModel ? [{ id: s.aiModel, label: s.aiModel }] : [];
+  fillSelect($('ai-model'), [{ id: '', label: 'Automático (o Flash-Lite mais novo da sua chave)' }, ...models], s.aiModel, '');
+  $('ai-model').disabled = !s.aiKey;
+  $('ai-model-hint').textContent = !s.aiKey ? 'Cole a chave para ver os modelos.'
+    : s.aiModelsStatus === 'loading' ? 'Buscando modelos…'
+    : s.aiModelsStatus === 'error' ? 'Não consegui listar os modelos com esta chave.'
+    : s.aiModels.length ? `${s.aiModels.length} modelos disponíveis.` : '';
+  const hasText = s.tr.status === 'done' && s.tr.words.some((w) => !w.hes);
+  const working = s.ai.status === 'working';
+  $('btn-ai').disabled = working || !hasText;
+  $('ai-label').textContent = working ? 'Gerando…' : s.ai.status === 'done' ? 'Sugerir de novo' : 'Sugerir título e descrição';
+  $('ai-hint').textContent = !hasText
+    ? 'Transcreva o vídeo na etapa 2 (Vícios de linguagem) para gerar o título e a descrição.'
+    : !s.aiKey
+      ? 'Cole sua chave do Gemini no botão "Chave do Gemini" para começar.'
+      : 'Usa a transcrição da etapa 2. Você pode editar o resultado antes de copiar.';
+  show($('ai-result'), s.ai.status === 'done');
+  if (s.ai.status === 'done' && $('ai-result').dataset.key !== s.ai.title + s.ai.description) {
+    $('ai-result').dataset.key = s.ai.title + s.ai.description;
+    $('ai-title').value = s.ai.title;
+    $('ai-desc').value = s.ai.description;
+  }
 }
 
 function fillSelect(sel, items, value, fallback) {

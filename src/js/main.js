@@ -8,6 +8,10 @@ import { Recorder, fileName, formatTime, supportsMp4 } from './recorder.js';
 import * as ui from './ui.js';
 import { openPip, updatePip, closePip, pipWindow } from './pip.js';
 import { findHighlights, renderHighlights, ticker, mergeVideos } from './highlights.js';
+import { transcribe, isSuggested, keepClips, norm, parseFillers, DEFAULT_FILLERS } from './transcribe.js';
+import { suggestTitle, listModels } from './gemini.js';
+import { cutExact } from './cutter.js';
+import { showWave, destroyWave } from './wave.js';
 import { loadSettings, saveSettings, saveBackgroundFile, loadBackgroundFile } from './settings.js';
 
 const { $ } = ui;
@@ -402,9 +406,14 @@ function newRecording() {
   if (state.blobUrlV) URL.revokeObjectURL(state.blobUrlV);
   revokeHighlights();
   revokeMerged();
+  revokeImports();
+  if (state.clean) URL.revokeObjectURL(state.clean.url);
+  trBlob = null;
+  trPeaks = null;
+  destroyWave();
   lastBlob = null;
   lastBlobV = null;
-  update({ blobUrl: null, fileName: '', blobUrlV: null, fileNameV: '', hlStatus: 'idle', hlProgress: 0, preview: 'main', mergeOrder: [], merged: null, mergeStatus: 'idle' });
+  update({ blobUrl: null, fileName: '', blobUrlV: null, fileNameV: '', hlStatus: 'idle', hlProgress: 0, preview: 'main', mergeOrder: [], merged: null, mergeStatus: 'idle', imports: [], clean: null, cleanStatus: 'idle', tr: { status: 'idle', phase: '', progress: 0, source: '', words: [], duration: 0 }, studioStep: 1, ai: { status: 'idle', title: '', description: '' } });
   ui.setTimer('00:00');
   setStatus('configurando');
   acquireCamAndMic();
@@ -447,6 +456,8 @@ async function mergeOutputs() {
   if (state.mergeStatus === 'working') return;
   const urls = {
     main: state.blobUrl, vertical: state.blobUrlV, 'hl-desktop': state.hl.desktop?.url, 'hl-mobile': state.hl.mobile?.url,
+    clean: state.clean?.url,
+    ...Object.fromEntries(state.imports.map((v) => [v.key, v.url])),
   };
   const list = state.mergeOrder.map((k) => urls[k]).filter(Boolean);
   if (list.length < 2) return;
@@ -463,6 +474,274 @@ async function mergeOutputs() {
   }
 }
 $('btn-merge').addEventListener('click', mergeOutputs);
+
+// Importar vídeos do computador para o Estúdio (ficam só na memória desta aba).
+let importCount = 0;
+$('import-file').addEventListener('change', (e) => {
+  const files = [...e.target.files].filter((f) => f.type.startsWith('video/'));
+  e.target.value = '';
+  if (!files.length) return;
+  const added = files.map((f) => {
+    const base = f.name.replace(/\.[^.]+$/, '');
+    return { key: `imp-${++importCount}`, label: base.length > 18 ? `${base.slice(0, 17)}…` : base, url: URL.createObjectURL(f), name: f.name };
+  });
+  update({ imports: [...state.imports, ...added], preview: added[0].key });
+});
+// ---------- Transcrição e corte de vícios (Estúdio) ----------
+// Transcreve o vídeo que está no player; marca os vícios; "Cortar vícios" gera um MP4 sem eles.
+let trBlob = null;
+let trPeaks = null; // picos do áudio para a onda
+let manualId = 0;
+function currentOutput() {
+  const urls = {
+    main: [state.blobUrl, state.fileName], vertical: [state.blobUrlV, state.fileNameV],
+    'hl-desktop': [state.hl.desktop?.url, state.hl.desktop?.name], 'hl-mobile': [state.hl.mobile?.url, state.hl.mobile?.name],
+    clean: [state.clean?.url, state.clean?.name], merged: [state.merged?.url, state.merged?.name],
+    ...Object.fromEntries(state.imports.map((v) => [v.key, [v.url, v.name]])),
+  };
+  const key = urls[state.preview]?.[0] ? state.preview : 'main';
+  return { key, url: urls[key][0], name: urls[key][1] || state.fileName };
+}
+async function onTranscribe() {
+  if (state.tr.status === 'working') return;
+  if (!state.aiKey) {
+    // A transcrição usa o Gemini: sem chave, leva até o campo da chave (etapa 4).
+    ui.toast('Cole sua chave do Gemini para transcrever.');
+    update({ studioStep: 4 });
+    $('ai-settings').open = true;
+    $('ai-key').focus();
+    return;
+  }
+  const out = currentOutput();
+  if (!out.url) return;
+  update({ tr: { ...state.tr, status: 'working', phase: 'audio', progress: 0, source: out.key, note: null, startedAt: Date.now() } });
+  try {
+    trBlob = await (await fetch(out.url)).blob();
+    const videoMs = await videoDuration(out.url);
+    trAbort = new AbortController();
+    const r = await transcribe(trBlob, ({ phase, progress, note, done, total }) =>
+      update({ tr: { ...state.tr, phase, progress, done, total, note: note === undefined ? state.tr.note : note } }), {
+      key: state.aiKey, model: state.aiModel, fillers: state.fillers, signal: trAbort.signal,
+    });
+    // Vícios só ficam sugeridos (destacados); nada é cortado até você selecionar.
+    const words = suggest(r.words.map((w) => ({ ...w, cut: false })));
+    trPeaks = r.peaks;
+    // A duração do corte é a do vídeo (não a do áudio lido), para o corte nunca encurtar o resto.
+    update({ tr: { ...state.tr, status: 'done', words, duration: Math.max(videoMs, r.duration), sourceName: out.name, model: r.model, note: null } });
+    if (r.model && state.aiModel && r.model !== state.aiModel) ui.toast(`O ${state.aiModel} estava sobrecarregado; a transcrição usou o ${r.model}.`, { timeout: 10000 });
+  } catch (e) {
+    console.error(e);
+    update({ tr: { ...state.tr, status: 'idle' } });
+    if (trAbort?.signal.aborted) return ui.toast('Transcrição cancelada. Os trechos já prontos ficam guardados.');
+    // Mostra o erro de verdade (ajuda a descobrir o que houve).
+    const msg = String(e?.message || e || 'erro desconhecido').slice(0, 160);
+    ui.toast(`Não foi possível transcrever: ${msg}`, { timeout: 15000 });
+  }
+}
+$('btn-transcribe').addEventListener('click', onTranscribe);
+let trAbort = null;
+$('btn-tr-cancel').addEventListener('click', () => trAbort?.abort());
+// Cronômetro da transcrição (atualiza o texto do botão a cada segundo).
+setInterval(() => {
+  if (state.tr.status === 'working') update({ tr: { ...state.tr } });
+}, 1000);
+$('btn-retranscribe').addEventListener('click', onTranscribe);
+// Duração real do vídeo (MP4 do navegador às vezes diz "infinito" até buscar o fim).
+async function videoDuration(url) {
+  const v = Object.assign(document.createElement('video'), { src: url, preload: 'metadata', muted: true });
+  const once = (ev) => new Promise((r) => v.addEventListener(ev, r, { once: true }));
+  await once('loadedmetadata');
+  if (!Number.isFinite(v.duration)) {
+    v.currentTime = 1e9;
+    await once('seeked');
+  }
+  const ms = Number.isFinite(v.duration) ? Math.round(v.duration * 1000) : 0;
+  v.removeAttribute('src');
+  v.load();
+  return ms;
+}
+// Marca as sugestões com a sua lista: palavras soltas e expressões ("tipo assim") inteiras.
+function suggest(words) {
+  const list = parseFillers(state.fillers);
+  const multi = list.filter((f) => f.includes(' ')).map((f) => f.split(/\s+/));
+  const out = words.map((w) => ({ ...w, sug: !!w.fil || isSuggested(w, list) }));
+  for (const seq of multi) {
+    for (let i = 0; i + seq.length <= out.length; i++) {
+      if (seq.every((x, j) => norm(out[i + j].text) === x)) for (let j = 0; j < seq.length; j++) out[i + j].sug = true;
+    }
+  }
+  return out;
+}
+$('tr-fillers').addEventListener('change', (e) => {
+  update({ fillers: e.target.value.trim() || DEFAULT_FILLERS });
+  if (state.tr.status === 'done') update({ tr: { ...state.tr, words: suggest(state.tr.words) } });
+});
+$('tr-text').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-word]');
+  if (!b || state.cleanStatus === 'working') return;
+  const i = Number(b.dataset.word);
+  // Corte manual (feito na onda) desmarcado some; palavra normal só alterna.
+  const words = state.tr.words.flatMap((w, k) => (k !== i ? [w] : w.man ? [] : [{ ...w, cut: !w.cut }]));
+  if (state.tr.words[i].man) return update({ tr: { ...state.tr, words } });
+  update({ tr: { ...state.tr, words } });
+  // Ao marcar, toca só aquele trecho (com um respiro antes e depois) para você conferir.
+  if (words[i].cut) previewSpan(words[i]);
+});
+// ---------- Onda de áudio (revisão) ----------
+// Regiões = palavras marcadas para cortar (id w-<índice>). Mover borda muda o tempo da palavra;
+// arrastar na onda cria um corte manual "[corte]"; clicar numa região toca o trecho.
+const wordId = (i) => `w-${i}`;
+function syncWave(s) {
+  const on = s.status === 'finalizado' && s.studioStep === 2 && s.tr.status === 'done' && trPeaks;
+  if (!on) return;
+  const cuts = s.tr.words.map((w, i) => w.cut && { id: wordId(i), start: w.start, end: w.end }).filter(Boolean);
+  showWave($('tr-wave'), trPeaks, s.tr.duration, cuts, {
+    onChange: (id, start, end) => {
+      const i = Number(id.slice(2));
+      const words = state.tr.words.map((w, k) => (k === i ? { ...w, start: Math.round(start), end: Math.round(end) } : w));
+      update({ tr: { ...state.tr, words } });
+    },
+    onCreate: (start, end) => {
+      const w = { text: '[corte]', start: Math.round(start), end: Math.round(end), cut: true, man: true, id: ++manualId };
+      const words = [...state.tr.words, w].sort((a, b) => a.start - b.start);
+      update({ tr: { ...state.tr, words } });
+    },
+    onClick: (id) => {
+      const w = state.tr.words[Number(id.slice(2))];
+      if (w) previewSpan(w);
+    },
+    onSeek: (ms) => {
+      if (state.preview !== state.tr.source) update({ preview: state.tr.source });
+      $('result').currentTime = ms / 1000;
+    },
+  }).catch((e) => {
+    console.warn('Onda indisponível.', e);
+    $('tr-wave').textContent = 'Não consegui carregar a onda de áudio.';
+  });
+}
+subscribe(syncWave);
+
+let previewStop = null;
+function previewSpan(w) {
+  if (state.preview !== state.tr.source) update({ preview: state.tr.source });
+  const v = $('result');
+  v.removeEventListener('timeupdate', previewStop);
+  const stopAt = (w.end + 400) / 1000;
+  previewStop = () => {
+    if (v.currentTime >= stopAt) {
+      v.pause();
+      v.removeEventListener('timeupdate', previewStop);
+    }
+  };
+  const go = () => {
+    v.currentTime = Math.max(0, (w.start - 400) / 1000);
+    v.addEventListener('timeupdate', previewStop);
+    v.play().catch(() => {});
+  };
+  if (v.readyState >= 1) go();
+  else v.addEventListener('loadedmetadata', go, { once: true });
+}
+$('tr-chips').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-chip]');
+  if (!b || state.cleanStatus === 'working') return;
+  const c = b.dataset.chip;
+  let words = state.tr.words;
+  if (c === '*all') words = words.map((w) => ({ ...w, cut: w.cut || w.sug }));
+  else if (c === '*none') words = words.map((w) => ({ ...w, cut: false }));
+  else {
+    const group = words.filter((w) => w.sug && norm(w.text) === c);
+    const on = !group.every((w) => w.cut);
+    words = words.map((w) => (w.sug && norm(w.text) === c ? { ...w, cut: on } : w));
+  }
+  update({ tr: { ...state.tr, words } });
+});
+$('btn-clean').addEventListener('click', () => cutFillers());
+async function cutFillers(force = false) {
+  if (state.cleanStatus === 'working' || !trBlob) return;
+  const clips = keepClips(state.tr.words, state.tr.duration);
+  if (!clips.length) return ui.toast('Não sobrou nada para manter.');
+  const kept = clips.reduce((a, c) => a + c.end - c.start, 0);
+  if (!force && kept < state.tr.duration * 0.5) {
+    return ui.toast('Isso cortaria mais da metade do vídeo. Confira a seleção.', { action: { label: 'Cortar mesmo assim', onClick: () => cutFillers(true) } });
+  }
+  update({ cleanStatus: 'working', cleanProgress: 0, cleanPhase: 'load' });
+  try {
+    let blob;
+    try {
+      // Corte exato pelo ffmpeg (no navegador). Se ele não carregar, usa o modo antigo (toca e grava).
+      blob = await cutExact(trBlob, clips, ({ phase, progress }) => update({ cleanPhase: phase, cleanProgress: progress ?? 0 }));
+    } catch (e) {
+      console.warn('ffmpeg indisponível, cortando em tempo real.', e);
+      ui.toast(`Corte exato indisponível (${String(e.message || e).slice(0, 80)}). Cortando no modo em tempo real.`, { timeout: 10000 });
+      update({ cleanPhase: 'cut', cleanProgress: 0 });
+      blob = await renderHighlights(trBlob, clips, (p) => update({ cleanProgress: p }), { fade: 0 });
+    }
+    if (state.clean) URL.revokeObjectURL(state.clean.url);
+    const name = (state.tr.sourceName || state.fileName).replace(/\.[^.]+$/, '') + '-sem-vicios.mp4';
+    update({ cleanStatus: 'idle', clean: { url: URL.createObjectURL(blob), name }, preview: 'clean' });
+  } catch (e) {
+    console.error(e);
+    update({ cleanStatus: 'idle' });
+    ui.toast('Não foi possível cortar os vícios.');
+  }
+}
+
+function revokeImports() {
+  for (const v of state.imports) URL.revokeObjectURL(v.url);
+}
+
+// ---------- Estúdio em etapas ----------
+const goStep = (n) => update({ studioStep: Math.min(4, Math.max(1, n)) });
+document.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => goStep(Number(b.dataset.step))));
+$('step-prev').addEventListener('click', () => goStep(state.studioStep - 1));
+$('step-next').addEventListener('click', () => goStep(state.studioStep + 1));
+
+// ---------- Etapa 4: título e descrição (Gemini) ----------
+$('ai-key').addEventListener('change', (e) => {
+  update({ aiKey: e.target.value.trim(), aiModels: [], aiModelsStatus: 'idle' });
+  loadAiModels();
+});
+$('ai-model').addEventListener('change', (e) => update({ aiModel: e.target.value }));
+// Busca a lista ao abrir os ajustes do Gemini (uma vez por chave).
+$('ai-settings').addEventListener('toggle', () => {
+  if ($('ai-settings').open && state.aiModelsStatus === 'idle') loadAiModels();
+});
+async function loadAiModels() {
+  if (!state.aiKey || state.aiModelsStatus === 'loading') return;
+  update({ aiModelsStatus: 'loading' });
+  try {
+    const models = (await listModels(state.aiKey)).sort((a, b) => a.label.localeCompare(b.label));
+    update({ aiModels: models, aiModelsStatus: 'ok' });
+  } catch (e) {
+    console.error(e);
+    update({ aiModelsStatus: 'error' });
+  }
+}
+$('btn-ai').addEventListener('click', async () => {
+  if (state.ai.status === 'working') return;
+  if (!state.aiKey) {
+    $('ai-settings').open = true;
+    $('ai-key').focus();
+    return;
+  }
+  const text = state.tr.words.filter((w) => !w.hes && !w.cut).map((w) => w.text).join(' ');
+  update({ ai: { ...state.ai, status: 'working' } });
+  try {
+    const r = await suggestTitle(state.aiKey, text, state.aiModel);
+    update({ ai: { status: 'done', ...r } });
+  } catch (e) {
+    console.error(e);
+    update({ ai: { ...state.ai, status: state.ai.title ? 'done' : 'idle' } });
+    ui.toast(`Não foi possível gerar: ${String(e.message || e).slice(0, 160)}`, { timeout: 12000 });
+  }
+});
+document.querySelectorAll('[data-copy]').forEach((b) =>
+  b.addEventListener('click', async (e) => {
+    e.preventDefault();
+    await navigator.clipboard.writeText($(b.dataset.copy).value).catch(() => {});
+    ui.toast('Copiado.');
+  }),
+);
 
 // RF14: aviso antes de fechar com vídeo não baixado (ou gravação em andamento).
 window.addEventListener('beforeunload', (e) => {
@@ -501,6 +780,14 @@ $('auto-switch').addEventListener('change', (e) => {
   applyAutoSwitch();
 });
 $('btn-new').addEventListener('click', newRecording);
+// Abrir o Estúdio sem gravar: desliga câmera e microfone e vai para a etapa Mídia.
+$('btn-studio').addEventListener('click', () => {
+  if (state.status !== 'configurando') return;
+  releaseAll();
+  downloaded = true; // nada gravado para perder
+  update({ fileName: fileName('mp4'), studioStep: 1, preview: '' });
+  setStatus('finalizado');
+});
 $('btn-pip').addEventListener('click', openMiniBar);
 $('btn-highlights').addEventListener('click', makeHighlights);
 // Mudar qualquer opção depois de gerar volta o botão para "Gerar" (o arquivo anterior é descartado).

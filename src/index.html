@@ -29,12 +29,21 @@
     #settings section > div:not([hidden]),
     #hl-panel:not([hidden]),
     #merge-panel:not([hidden]),
+    #tr-panel:not([hidden]),
+    #media-panel:not([hidden]),
+    #ai-panel:not([hidden]),
+    #studio-steps:not([hidden]),
     #empty:not([hidden]),
     #result:not([hidden]),
     #banner:not([hidden]),
     #toasts > * { animation: fade-in .22s cubic-bezier(.2,.8,.2,1); }
     #countdown:not([hidden]) { animation: fade-in .2s ease-out; }
     #countdown-num.pop { animation: pop .45s cubic-bezier(.2,.8,.2,1); }
+    .step-pill { display: flex; align-items: center; gap: .375rem; height: 2rem; padding: 0 .75rem; border-radius: 9999px; color: #a1a1aa; transition: background .15s, color .15s; }
+    .step-pill:hover { background: rgb(255 255 255 / .08); color: #e4e4e7; }
+    .step-pill > span { display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 9999px; font-size: 10px; font-weight: 600; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); }
+    .step-pill[aria-current="step"] { background: #fff; color: #18181b; font-weight: 500; }
+    .step-pill[aria-current="step"] > span { background: #18181b; color: #fff; box-shadow: none; }
     #dock { transition: width .25s ease; }
     #settings {
       opacity: 0; transform: translateY(8px) scale(.98);
@@ -129,15 +138,49 @@
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>
       </button>
       <button id="btn-cancel" hidden class="pill text-zinc-300 hover:bg-white/10">Cancelar</button>
+      <button id="btn-studio" class="pill ml-1 text-zinc-200 hover:bg-white/10" title="Abrir o Estúdio sem gravar (para editar vídeos do computador)">
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/></svg> Estúdio
+      </button>
       <button id="btn-record" class="pill ml-1 bg-rose-500 text-white hover:bg-rose-400">
         <span class="size-2.5 rounded-full bg-white"></span> Gravar
       </button>
       <button id="btn-stop" hidden class="pill ml-1 bg-rose-500 text-white hover:bg-rose-400">
         <span class="size-2.5 rounded-[3px] bg-white"></span> Parar
       </button>
+      <!-- Estúdio: a área final, onde ficam as saídas e as ferramentas de edição -->
+      <span id="studio-tag" hidden class="flex items-center gap-1.5 pl-2 pr-1 text-sm font-semibold text-zinc-200">
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/></svg> Estúdio
+      </span>
       <!-- Saídas: cada uma com preview (▶) e download (↓) -->
       <div id="outputs" hidden class="flex flex-wrap items-center gap-1.5"></div>
       <button id="btn-new" hidden class="pill text-zinc-300 hover:bg-white/10">Nova gravação</button>
+    </div>
+
+    <!-- Estúdio em etapas: indicador + Voltar/Avançar (cada etapa pode ser pulada) -->
+    <nav id="studio-steps" hidden class="flex w-full max-w-3xl items-center gap-2" aria-label="Etapas do Estúdio">
+      <button id="step-prev" class="h-8 rounded-full px-3 text-xs font-medium text-zinc-300 ring-1 ring-white/10 hover:bg-white/10 disabled:opacity-30">← Voltar</button>
+      <ol class="flex flex-1 items-center justify-center gap-1 text-xs">
+        <li><button data-step="1" class="step-pill"><span>1</span> Mídia</button></li>
+        <li class="h-px w-4 bg-white/10"></li>
+        <li><button data-step="2" class="step-pill"><span>2</span> Vícios de linguagem</button></li>
+        <li class="h-px w-4 bg-white/10"></li>
+        <li><button data-step="3" class="step-pill"><span>3</span> Juntar e formatos</button></li>
+        <li class="h-px w-4 bg-white/10"></li>
+        <li><button data-step="4" class="step-pill"><span>4</span> Publicar</button></li>
+      </ol>
+      <button id="step-next" class="h-8 rounded-full bg-white px-3 text-xs font-medium text-zinc-900 hover:bg-zinc-200 disabled:opacity-30">Avançar →</button>
+    </nav>
+
+    <!-- Etapa 1: Mídia -->
+    <div id="media-panel" hidden class="flex w-full max-w-3xl flex-wrap items-center gap-3 rounded-2xl bg-zinc-900 p-3 text-xs text-zinc-400 ring-1 ring-white/10">
+      <span class="flex items-center gap-1.5 text-sm font-semibold text-zinc-100">
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg> Mídia
+      </span>
+      <span id="media-hint" class="flex-1">Seus vídeos ficam na barra acima: ▶ mostra no player, ↓ baixa. Traga outros vídeos do computador para editar junto.</span>
+      <label id="btn-import" class="flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 font-medium text-zinc-200 ring-1 ring-white/15 transition hover:bg-white/10" title="Trazer vídeos do computador para o Estúdio">
+        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15V4m0 0-4 4m4-4 4 4M5 20h14"/></svg> Importar vídeo
+        <input id="import-file" type="file" accept="video/*" multiple class="hidden">
+      </label>
     </div>
 
     <!-- Highlights (tela final) -->
@@ -169,10 +212,88 @@
       <span>Marque a bolinha de cada vídeo na ordem que quer juntar</span>
       <button id="btn-merge" class="h-8 rounded-full bg-white px-3.5 font-medium text-zinc-900 transition hover:bg-zinc-200 disabled:opacity-40"><span id="merge-label">Juntar</span></button>
     </div>
+    <!-- Transcrição e corte de vícios de linguagem (Estúdio): 1 Transcrever → 2 Revisar → 3 Cortar -->
+    <div id="tr-panel" hidden class="flex w-full max-w-3xl flex-col gap-3 rounded-2xl bg-zinc-900 p-3 text-xs text-zinc-400 ring-1 ring-white/10">
+      <!-- Cabeçalho: título, vídeo de origem e ajustes da lista -->
+      <div class="flex items-center gap-2">
+        <span class="flex items-center gap-1.5 text-sm font-semibold text-zinc-100">
+          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/></svg> Vícios de linguagem
+        </span>
+        <span id="tr-source" class="truncate text-zinc-500"></span>
+        <details id="tr-settings" class="relative ml-auto">
+          <summary class="flex h-7 cursor-pointer list-none items-center gap-1 rounded-full px-2.5 text-zinc-300 ring-1 ring-white/10 hover:bg-white/10" title="Editar a lista de vícios">
+            <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg> Seus vícios
+          </summary>
+          <div class="absolute right-0 z-20 mt-2 w-80 rounded-xl bg-zinc-800 p-3 shadow-xl ring-1 ring-white/10">
+            <p class="mb-2 text-zinc-300">Palavras que o app deve sugerir. Separe por vírgula; expressões como "tipo assim" também valem.</p>
+            <input id="tr-fillers" type="text" spellcheck="false" class="h-8 w-full rounded-lg bg-black/30 px-3 text-zinc-200 ring-1 ring-white/10 outline-none focus:ring-white/30">
+            <p class="mt-2 text-zinc-500">"éee", "hmmm", "aaa" e sons arrastados são detectados sozinhos.</p>
+          </div>
+        </details>
+      </div>
+
+      <!-- Passo 1: transcrever -->
+      <div id="tr-step1" class="flex flex-col items-center gap-2 py-2 text-center">
+        <p id="tr-hint" class="text-zinc-400">Transcreve o vídeo que está no player com o Gemini (sua chave, na etapa 4) e sugere os vícios para você revisar. Nada é cortado sem você escolher.<br><span class="text-zinc-500">O áudio do vídeo é enviado ao Google para a transcrição.</span></p>
+        <button id="btn-transcribe" class="h-9 rounded-full bg-white px-4 text-sm font-medium text-zinc-900 transition hover:bg-zinc-200 disabled:opacity-60"><span id="tr-label" class="tabular-nums">Transcrever</span></button>
+        <button id="btn-tr-cancel" hidden class="text-zinc-500 underline-offset-2 hover:text-zinc-300 hover:underline">Cancelar</button>
+      </div>
+
+      <!-- Passo 2: revisar sugestões -->
+      <div id="tr-review" hidden class="flex flex-col gap-2">
+        <div id="tr-chips" class="flex flex-wrap items-center gap-1.5"></div>
+        <div id="tr-wave" class="h-[72px] overflow-hidden rounded-xl bg-black/30 text-zinc-500" title="Arraste na onda para marcar um trecho; arraste as bordas para ajustar"></div>
+        <div id="tr-text" class="max-h-44 overflow-y-auto rounded-xl bg-black/30 px-3 py-2 text-sm leading-relaxed text-zinc-300"></div>
+        <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-500">
+          <span class="flex items-center gap-1"><span class="size-2.5 rounded-sm bg-amber-400/60"></span> sugerido</span>
+          <span class="flex items-center gap-1"><span class="size-2.5 rounded-sm bg-rose-500"></span> vai sair</span>
+          <span>Clique em qualquer palavra para incluir ou tirar. Na onda, arraste as bordas de um trecho para ajustar ou arraste num ponto vazio para criar um corte.</span>
+        </p>
+      </div>
+
+      <!-- Passo 3: cortar -->
+      <div id="tr-step3" hidden class="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+        <span id="tr-summary" class="text-zinc-300"></span>
+        <button id="btn-retranscribe" class="text-zinc-500 underline-offset-2 hover:text-zinc-300 hover:underline">Transcrever de novo</button>
+        <button id="btn-clean" class="ml-auto h-9 rounded-full bg-rose-500 px-4 text-sm font-medium text-white transition hover:bg-rose-400 disabled:bg-white/10 disabled:text-zinc-500"><span id="clean-label" class="tabular-nums">Cortar</span></button>
+      </div>
+    </div>
+
+    <!-- Etapa 4: Publicar (título e descrição com Gemini) -->
+    <div id="ai-panel" hidden class="flex w-full max-w-3xl flex-col gap-3 rounded-2xl bg-zinc-900 p-3 text-xs text-zinc-400 ring-1 ring-white/10">
+      <div class="flex items-center gap-2">
+        <span class="flex items-center gap-1.5 text-sm font-semibold text-zinc-100">
+          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg> Título e descrição
+        </span>
+        <span class="text-zinc-500">com IA do Gemini, a partir da transcrição</span>
+        <details id="ai-settings" class="relative ml-auto">
+          <summary class="flex h-7 cursor-pointer list-none items-center gap-1 rounded-full px-2.5 text-zinc-300 ring-1 ring-white/10 hover:bg-white/10">Chave do Gemini</summary>
+          <div class="absolute right-0 z-20 mt-2 w-80 rounded-xl bg-zinc-800 p-3 shadow-xl ring-1 ring-white/10">
+            <p class="mb-2 text-zinc-300">Cole sua chave da API do Gemini. Ela fica salva só neste navegador.</p>
+            <input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza..." class="h-8 w-full rounded-lg bg-black/30 px-3 text-zinc-200 ring-1 ring-white/10 outline-none focus:ring-white/30">
+            <label class="mt-3 flex flex-col gap-1 text-zinc-300">Modelo
+              <select id="ai-model" class="h-8 rounded-lg bg-black/30 px-2 text-zinc-200 ring-1 ring-white/10 outline-none focus:ring-white/30"></select>
+            </label>
+            <p id="ai-model-hint" class="mt-1 text-zinc-500"></p>
+            <p class="mt-2 text-zinc-500">Crie uma grátis em aistudio.google.com. A mesma chave e o mesmo modelo servem para a transcrição (o áudio vai ao Google) e para o título e a descrição (só o texto).</p>
+          </div>
+        </details>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="ai-hint" class="flex-1"></span>
+        <button id="btn-ai" class="h-9 rounded-full bg-white px-4 text-sm font-medium text-zinc-900 transition hover:bg-zinc-200 disabled:opacity-50"><span id="ai-label">Sugerir título e descrição</span></button>
+      </div>
+      <div id="ai-result" hidden class="flex flex-col gap-2">
+        <label class="flex flex-col gap-1"><span class="flex items-center justify-between font-medium text-zinc-300">Título <button data-copy="ai-title" class="text-zinc-500 hover:text-zinc-200">Copiar</button></span>
+          <input id="ai-title" class="h-9 rounded-lg bg-black/30 px-3 text-sm text-zinc-100 ring-1 ring-white/10 outline-none focus:ring-white/30"></label>
+        <label class="flex flex-col gap-1"><span class="flex items-center justify-between font-medium text-zinc-300">Descrição <button data-copy="ai-desc" class="text-zinc-500 hover:text-zinc-200">Copiar</button></span>
+          <textarea id="ai-desc" rows="6" class="rounded-lg bg-black/30 px-3 py-2 text-sm leading-relaxed text-zinc-100 ring-1 ring-white/10 outline-none focus:ring-white/30"></textarea></label>
+      </div>
+    </div>
 
     <p class="flex items-center gap-1.5 text-xs text-zinc-600">
       <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-      Nada sai do seu navegador
+      Grava e edita no seu navegador; só a transcrição e o título usam o Gemini
     </p>
   </div>
 

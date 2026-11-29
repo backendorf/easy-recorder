@@ -111,7 +111,7 @@ export function findHighlights(
 const once = (el, ev) => new Promise((resolve) => el.addEventListener(ev, resolve, { once: true }));
 
 /** Monta o MP4 de highlights a partir do vídeo final. onProgress recebe 0..1. */
-export async function renderHighlights(blob, clips, onProgress = () => {}) {
+export async function renderHighlights(blob, clips, onProgress = () => {}, { fade = 250 } = {}) {
   const url = URL.createObjectURL(blob);
   const v = document.createElement('video');
   Object.assign(v, { src: url, playsInline: true, preload: 'auto' });
@@ -131,6 +131,7 @@ export async function renderHighlights(blob, clips, onProgress = () => {}) {
 
   // Áudio do vídeo vai para a gravação, não para as caixas de som.
   const actx = audioContext();
+  await actx.resume(); // contexto suspenso = vídeo final sem som
   const src = actx.createMediaElementSource(v);
   const dest = actx.createMediaStreamDestination();
   src.connect(dest);
@@ -139,7 +140,7 @@ export async function renderHighlights(blob, clips, onProgress = () => {}) {
   out.addTrack(dest.stream.getAudioTracks()[0]);
   const rec = new Recorder(out, { width: W, height: H });
 
-  const FADE = 250; // ms de fade em cada ponta do trecho
+  const FADE = fade; // ms de fade em cada ponta do trecho (0 = corte seco)
   let clip = null;
   let waiter = null;
   const draw = () => {
@@ -147,7 +148,7 @@ export async function renderHighlights(blob, clips, onProgress = () => {}) {
     ctx.fillRect(0, 0, W, H);
     if (clip) {
       const t = v.currentTime * 1000;
-      ctx.globalAlpha = Math.max(0, Math.min(1, (t - clip.start) / FADE, (clip.end - t) / FADE));
+      ctx.globalAlpha = FADE ? Math.max(0, Math.min(1, (t - clip.start) / FADE, (clip.end - t) / FADE)) : 1;
       ctx.drawImage(v, 0, 0, W, H);
       ctx.globalAlpha = 1;
     }
@@ -170,7 +171,7 @@ export async function renderHighlights(blob, clips, onProgress = () => {}) {
         waiter = () => {
           const t = v.currentTime * 1000;
           onProgress(Math.min(1, (done + Math.max(0, t - c.start)) / total));
-          if (t >= c.end || v.ended) {
+          if (t >= c.end - 15 || v.ended) { // 15 ms antes: o próximo tique (33 ms) passaria do ponto
             waiter = null;
             resolve();
           }
