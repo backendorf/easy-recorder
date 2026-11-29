@@ -1577,11 +1577,11 @@ async function generateJson(key, chosen, parts, generationConfig, onEvent = () =
     if (mi > 0) onEvent({ type: 'fallback', model });
     // Opções que podem ser tiradas se o modelo recusar (400).
     // "Pensar" desligado/mínimo deixa bem mais rápido. Cada modelo aceita uma coisa: a 2.x usa thinkingBudget 0,
-    // a 3.x usa thinkingLevel ("minimal" em alguns, só "low" em outros). Tenta em ordem e lembra o que funcionou.
-    const levels = !/flash/i.test(model) ? [] : modelVersion(model) >= 3 ? ['minimal', 'low'] : ['budget0'];
+    // a 3.x usa thinkingLevel "low" (o "minimal" é recusado por vários modelos, então não é enviado).
+    const levels = !/flash/i.test(model) ? [] : modelVersion(model) >= 3 ? ['low'] : ['budget0'];
     const saved = loadCfg(model);
     const opts = {
-      thinkingIdx: saved ? levels.indexOf(saved.thinking) : 0, // -1 = sem thinkingConfig
+      thinkingIdx: saved && saved.thinking === 'none' ? -1 : 0, // -1 = sem thinkingConfig
       mime: saved ? saved.mime : true,
       temperature: saved ? saved.temperature && 'temperature' in generationConfig : 'temperature' in generationConfig,
     };
@@ -1631,7 +1631,7 @@ async function generateJson(key, chosen, parts, generationConfig, onEvent = () =
       last = new Error(`${msg} (modelo ${model})`);
       if (r.status === 404 || r.status === 403) break; // modelo indisponível para a chave: próximo
       if (r.status === 400) {
-        // Erro de "pensar": tenta o próximo nível (minimal → low → sem). Outro 400: tira opções uma a uma.
+        // Erro de "pensar": tenta o próximo nível (low → sem). Outro 400: tira opções uma a uma.
         if (opts.thinkingIdx >= 0) {
           opts.thinkingIdx = opts.thinkingIdx + 1 < levels.length && /think/i.test(msg) ? opts.thinkingIdx + 1 : -1;
           console.info(`Gemini: tentando ${model} com pensar = ${levels[opts.thinkingIdx] || 'padrão'}`);
