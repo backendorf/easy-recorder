@@ -134,9 +134,10 @@ export async function transcribe(blob, onStatus = () => {}, { key, model = '', f
   const dur = Math.round(duration * 1000);
   const db = energyDb(audio);
 
-  // Blocos de ~15 s (≈0,5 MB de WAV cada), enviados 4 por vez; os tempos voltam relativos ao bloco.
+  // Blocos de ~40 s (≈1,3 MB de WAV cada), enviados 4 por vez; os tempos voltam relativos ao bloco.
   // Blocos já transcritos ficam guardados: se der erro no meio, "Transcrever" de novo só faz os que faltam.
-  const pts = splitPoints(db, dur, 15000, 2000); // blocos de ~15 s: menos erro de tempo e respostas rápidas
+  // Blocos de ~40 s: contexto suficiente para o texto sair certo (o tempo vem do alinhamento pelo áudio).
+  const pts = splitPoints(db, dur, 40000, 4000);
   const blocks = pts.slice(0, -1).map((a, i) => ({ a, b: pts[i + 1] })).filter(({ a, b }) => b - a >= 300); // sem blocos vazios
   const cacheKey = `${blob.size}|${dur}|${fillers}`;
   if (cache.key !== cacheKey) Object.assign(cache, { key: cacheKey, blocks: {} });

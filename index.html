@@ -1499,7 +1499,7 @@ Transcrição:
 }
 
 // Modelos do "Automático": vêm da lista real da sua chave (models.list), nunca de nomes fixos.
-// Ordem: Flash-Lite (mais rápido) → Flash → o resto; versões mais novas primeiro; sem "preview"/"exp" antes dos estáveis.
+// Ordem: Flash → Flash-Lite → o resto; versões mais novas primeiro; sem "preview"/"exp" antes dos estáveis.
 const RETRY = [2000, 5000, 10000, 20000];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const usedModel = { last: '' };
@@ -1508,7 +1508,7 @@ let autoCache = { key: '', models: null };
 const modelVersion = (id) => Number((id.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
 function rankModels(ids) {
   const ver = modelVersion;
-  const tier = (id) => (/flash-lite/.test(id) ? 0 : /flash/.test(id) ? 1 : 2);
+  const tier = (id) => (/flash-lite/.test(id) ? 1 : /flash/.test(id) ? 0 : 2); // Flash primeiro (texto melhor), Lite de reserva
   const unstable = (id) => (/preview|exp/.test(id) ? 1 : 0);
   return [...ids].sort((x, y) => tier(x) - tier(y) || unstable(x) - unstable(y) || ver(y) - ver(x) || x.localeCompare(y));
 }
@@ -1521,7 +1521,7 @@ async function autoModels(key) {
     } catch (e) {
       console.warn('Não consegui listar os modelos; usando os nomes padrão.', e);
     }
-    autoCache = { key, models: ids.length ? rankModels(ids).slice(0, 4) : ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'] };
+    autoCache = { key, models: ids.length ? rankModels(ids).slice(0, 4) : ['gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest'] };
   }
   return autoCache.models;
 }
@@ -1918,9 +1918,10 @@ async function transcribe(blob, onStatus = () => {}, { key, model = '', fillers 
   const dur = Math.round(duration * 1000);
   const db = energyDb(audio);
 
-  // Blocos de ~15 s (≈0,5 MB de WAV cada), enviados 4 por vez; os tempos voltam relativos ao bloco.
+  // Blocos de ~40 s (≈1,3 MB de WAV cada), enviados 4 por vez; os tempos voltam relativos ao bloco.
   // Blocos já transcritos ficam guardados: se der erro no meio, "Transcrever" de novo só faz os que faltam.
-  const pts = splitPoints(db, dur, 15000, 2000); // blocos de ~15 s: menos erro de tempo e respostas rápidas
+  // Blocos de ~40 s: contexto suficiente para o texto sair certo (o tempo vem do alinhamento pelo áudio).
+  const pts = splitPoints(db, dur, 40000, 4000);
   const blocks = pts.slice(0, -1).map((a, i) => ({ a, b: pts[i + 1] })).filter(({ a, b }) => b - a >= 300); // sem blocos vazios
   const cacheKey = `${blob.size}|${dur}|${fillers}`;
   if (cache.key !== cacheKey) Object.assign(cache, { key: cacheKey, blocks: {} });
@@ -2740,7 +2741,7 @@ function renderAi(s, on) {
   if (document.activeElement !== $('ai-key') && $('ai-key').value !== s.aiKey) $('ai-key').value = s.aiKey;
   // Seletor de modelo: "Automático" + os modelos que a chave pode usar (ou o salvo, se a lista falhou).
   const models = s.aiModels.length ? s.aiModels : s.aiModel ? [{ id: s.aiModel, label: s.aiModel }] : [];
-  fillSelect($('ai-model'), [{ id: '', label: 'Automático (o Flash-Lite mais novo da sua chave)' }, ...models], s.aiModel, '');
+  fillSelect($('ai-model'), [{ id: '', label: 'Automático (o Flash mais novo da sua chave)' }, ...models], s.aiModel, '');
   $('ai-model').disabled = !s.aiKey;
   $('ai-model-hint').textContent = !s.aiKey ? 'Cole a chave para ver os modelos.'
     : s.aiModelsStatus === 'loading' ? 'Buscando modelos…'

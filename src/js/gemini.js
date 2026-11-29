@@ -36,7 +36,7 @@ Transcrição:
 }
 
 // Modelos do "Automático": vêm da lista real da sua chave (models.list), nunca de nomes fixos.
-// Ordem: Flash-Lite (mais rápido) → Flash → o resto; versões mais novas primeiro; sem "preview"/"exp" antes dos estáveis.
+// Ordem: Flash → Flash-Lite → o resto; versões mais novas primeiro; sem "preview"/"exp" antes dos estáveis.
 const RETRY = [2000, 5000, 10000, 20000];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const usedModel = { last: '' };
@@ -45,7 +45,7 @@ let autoCache = { key: '', models: null };
 const modelVersion = (id) => Number((id.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
 export function rankModels(ids) {
   const ver = modelVersion;
-  const tier = (id) => (/flash-lite/.test(id) ? 0 : /flash/.test(id) ? 1 : 2);
+  const tier = (id) => (/flash-lite/.test(id) ? 1 : /flash/.test(id) ? 0 : 2); // Flash primeiro (texto melhor), Lite de reserva
   const unstable = (id) => (/preview|exp/.test(id) ? 1 : 0);
   return [...ids].sort((x, y) => tier(x) - tier(y) || unstable(x) - unstable(y) || ver(y) - ver(x) || x.localeCompare(y));
 }
@@ -58,7 +58,7 @@ async function autoModels(key) {
     } catch (e) {
       console.warn('Não consegui listar os modelos; usando os nomes padrão.', e);
     }
-    autoCache = { key, models: ids.length ? rankModels(ids).slice(0, 4) : ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'] };
+    autoCache = { key, models: ids.length ? rankModels(ids).slice(0, 4) : ['gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest'] };
   }
   return autoCache.models;
 }

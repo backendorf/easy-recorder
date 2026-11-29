@@ -273,7 +273,7 @@ function renderAi(s, on) {
   if (document.activeElement !== $('ai-key') && $('ai-key').value !== s.aiKey) $('ai-key').value = s.aiKey;
   // Seletor de modelo: "Automático" + os modelos que a chave pode usar (ou o salvo, se a lista falhou).
   const models = s.aiModels.length ? s.aiModels : s.aiModel ? [{ id: s.aiModel, label: s.aiModel }] : [];
-  fillSelect($('ai-model'), [{ id: '', label: 'Automático (o Flash-Lite mais novo da sua chave)' }, ...models], s.aiModel, '');
+  fillSelect($('ai-model'), [{ id: '', label: 'Automático (o Flash mais novo da sua chave)' }, ...models], s.aiModel, '');
   $('ai-model').disabled = !s.aiKey;
   $('ai-model-hint').textContent = !s.aiKey ? 'Cole a chave para ver os modelos.'
     : s.aiModelsStatus === 'loading' ? 'Buscando modelos…'
