@@ -70,6 +70,7 @@ export function render(s) {
   const picked = s.mergeOrder.filter((k) => outs.some((o) => o.key === k));
   show($('merge-panel'), fin && step === 3);
   renderAi(s, fin && step === 4);
+  show($('launch'), !s.launched);
   show($('studio-tag'), fin);
   renderTranscript(s, fin, outs);
   $('btn-merge').disabled = s.mergeStatus === 'working' || picked.length < 2;
@@ -269,7 +270,7 @@ function renderTranscript(s, fin, outs) {
 
 function renderAi(s, on) {
   show($('ai-panel'), on);
-  if (!on) return;
+  show($('gemini-bar'), s.status === 'finalizado');
   if (document.activeElement !== $('ai-key') && $('ai-key').value !== s.aiKey) $('ai-key').value = s.aiKey;
   // Seletor de modelo: "Automático" + os modelos que a chave pode usar (ou o salvo, se a lista falhou).
   const models = s.aiModels.length ? s.aiModels : s.aiModel ? [{ id: s.aiModel, label: s.aiModel }] : [];
@@ -279,6 +280,7 @@ function renderAi(s, on) {
     : s.aiModelsStatus === 'loading' ? 'Buscando modelos…'
     : s.aiModelsStatus === 'error' ? 'Não consegui listar os modelos com esta chave.'
     : s.aiModels.length ? `${s.aiModels.length} modelos disponíveis.` : '';
+  if (!on) return;
   const hasText = s.tr.status === 'done' && s.tr.words.some((w) => !w.hes);
   const working = s.ai.status === 'working';
   $('btn-ai').disabled = working || !hasText;
@@ -286,7 +288,7 @@ function renderAi(s, on) {
   $('ai-hint').textContent = !hasText
     ? 'Transcreva o vídeo na etapa 2 (Vícios de linguagem) para gerar o título e a descrição.'
     : !s.aiKey
-      ? 'Cole sua chave do Gemini no botão "Chave do Gemini" para começar.'
+      ? 'Cole sua chave do Gemini no topo do Estúdio para começar.'
       : 'Usa a transcrição da etapa 2. Você pode editar o resultado antes de copiar.';
   show($('ai-result'), s.ai.status === 'done');
   if (s.ai.status === 'done' && $('ai-result').dataset.key !== s.ai.title + s.ai.description) {

@@ -43,6 +43,7 @@ export const state = {
   cleanProgress: 0,
   cleanPhase: '', // load (baixando o ffmpeg) | cut
   fillers: 'né, tipo, tipo assim, hum, hm, hmm, hã, ãh, ahn, ah, eh, uh, uhm, aham, então né', // lista de vícios (editável)
+  launched: false, // já escolheu Gravar ou Estúdio na tela de abertura
   studioStep: 1, // etapa do Estúdio: 1 Mídia, 2 Vícios, 3 Juntar e formatos, 4 Publicar
   aiKey: '',
   aiModel: '', // '' = automático (gemini-flash-latest)

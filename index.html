@@ -55,6 +55,24 @@
   </style>
 </head>
 <body class="h-full bg-zinc-950 font-sans text-zinc-100 antialiased">
+  <!-- Tela de abertura: escolher entre gravar e abrir o Estúdio (câmera e microfone só ao escolher Gravar) -->
+  <div id="launch" class="fixed inset-0 z-40 grid place-items-center bg-zinc-950/95 p-6 backdrop-blur">
+    <div class="flex w-full max-w-2xl flex-col items-center gap-8">
+      <p class="flex items-center gap-2 text-lg font-semibold tracking-tight text-zinc-100"><span class="size-2.5 rounded-full bg-rose-500"></span> Easy Recorder</p>
+      <div class="grid w-full gap-4 sm:grid-cols-2">
+        <button id="launch-record" class="group flex flex-col items-start gap-3 rounded-3xl bg-zinc-900 p-6 text-left ring-1 ring-white/10 transition hover:bg-zinc-800 hover:ring-white/20">
+          <span class="grid size-12 place-items-center rounded-2xl bg-rose-500 text-white"><span class="size-4 rounded-full bg-white"></span></span>
+          <span class="text-lg font-semibold text-zinc-100">Gravar</span>
+          <span class="text-sm text-zinc-400">Tela, câmera ou os dois, com layouts, fundo e versão para celular.</span>
+        </button>
+        <button id="launch-studio" class="group flex flex-col items-start gap-3 rounded-3xl bg-zinc-900 p-6 text-left ring-1 ring-white/10 transition hover:bg-zinc-800 hover:ring-white/20">
+          <span class="grid size-12 place-items-center rounded-2xl bg-white text-zinc-900"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/></svg></span>
+          <span class="text-lg font-semibold text-zinc-100">Estúdio</span>
+          <span class="text-sm text-zinc-400">Edite vídeos do computador: tire vícios de linguagem, junte vídeos e gere título e descrição.</span>
+        </button>
+      </div>
+    </div>
+  </div>
   <!-- Marca discreta -->
   <div class="fixed left-6 top-5 flex items-center gap-2 text-sm font-medium tracking-tight text-zinc-400 select-none">
     <span class="size-2 rounded-full bg-rose-500"></span> Easy Recorder
@@ -171,6 +189,17 @@
       <button id="step-next" class="h-8 rounded-full bg-white px-3 text-xs font-medium text-zinc-900 hover:bg-zinc-200 disabled:opacity-30">Avançar →</button>
     </nav>
 
+    <!-- Gemini: chave e modelo, sempre à vista no topo do Estúdio (transcrição e título usam os dois) -->
+    <div id="gemini-bar" hidden class="flex w-full max-w-3xl flex-wrap items-center gap-2 rounded-2xl bg-zinc-900 px-3 py-2 text-xs text-zinc-400 ring-1 ring-white/10">
+      <span class="flex items-center gap-1.5 font-semibold text-zinc-100">
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg> Gemini
+      </span>
+      <input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="Cole sua chave (AIza...)" title="Fica salva só neste navegador" class="h-8 min-w-0 flex-1 rounded-full bg-black/30 px-3 text-zinc-200 ring-1 ring-white/10 outline-none focus:ring-white/30">
+      <select id="ai-model" title="Modelo do Gemini" class="h-8 max-w-[16rem] rounded-full bg-black/30 px-3 text-zinc-200 ring-1 ring-white/10 outline-none focus:ring-white/30"></select>
+      <span id="ai-model-hint" class="text-zinc-500"></span>
+      <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-zinc-500 underline-offset-2 hover:text-zinc-300 hover:underline">Criar chave grátis</a>
+    </div>
+
     <!-- Etapa 1: Mídia -->
     <div id="media-panel" hidden class="flex w-full max-w-3xl flex-wrap items-center gap-3 rounded-2xl bg-zinc-900 p-3 text-xs text-zinc-400 ring-1 ring-white/10">
       <span class="flex items-center gap-1.5 text-sm font-semibold text-zinc-100">
@@ -234,7 +263,7 @@
 
       <!-- Passo 1: transcrever -->
       <div id="tr-step1" class="flex flex-col items-center gap-2 py-2 text-center">
-        <p id="tr-hint" class="text-zinc-400">Transcreve o vídeo que está no player com o Gemini (sua chave, na etapa 4) e sugere os vícios para você revisar. Nada é cortado sem você escolher.<br><span class="text-zinc-500">O áudio do vídeo é enviado ao Google para a transcrição.</span></p>
+        <p id="tr-hint" class="text-zinc-400">Transcreve o vídeo que está no player com o Gemini (chave no topo do Estúdio) e sugere os vícios para você revisar. Nada é cortado sem você escolher.<br><span class="text-zinc-500">O áudio do vídeo é enviado ao Google para a transcrição.</span></p>
         <button id="btn-transcribe" class="h-9 rounded-full bg-white px-4 text-sm font-medium text-zinc-900 transition hover:bg-zinc-200 disabled:opacity-60"><span id="tr-label" class="tabular-nums">Transcrever</span></button>
         <button id="btn-tr-cancel" hidden class="text-zinc-500 underline-offset-2 hover:text-zinc-300 hover:underline">Cancelar</button>
       </div>
@@ -266,18 +295,6 @@
           <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg> Título e descrição
         </span>
         <span class="text-zinc-500">com IA do Gemini, a partir da transcrição</span>
-        <details id="ai-settings" class="relative ml-auto">
-          <summary class="flex h-7 cursor-pointer list-none items-center gap-1 rounded-full px-2.5 text-zinc-300 ring-1 ring-white/10 hover:bg-white/10">Chave do Gemini</summary>
-          <div class="absolute right-0 z-20 mt-2 w-80 rounded-xl bg-zinc-800 p-3 shadow-xl ring-1 ring-white/10">
-            <p class="mb-2 text-zinc-300">Cole sua chave da API do Gemini. Ela fica salva só neste navegador.</p>
-            <input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza..." class="h-8 w-full rounded-lg bg-black/30 px-3 text-zinc-200 ring-1 ring-white/10 outline-none focus:ring-white/30">
-            <label class="mt-3 flex flex-col gap-1 text-zinc-300">Modelo
-              <select id="ai-model" class="h-8 rounded-lg bg-black/30 px-2 text-zinc-200 ring-1 ring-white/10 outline-none focus:ring-white/30"></select>
-            </label>
-            <p id="ai-model-hint" class="mt-1 text-zinc-500"></p>
-            <p class="mt-2 text-zinc-500">Crie uma grátis em aistudio.google.com. A mesma chave e o mesmo modelo servem para a transcrição (o áudio vai ao Google) e para o título e a descrição (só o texto).</p>
-          </div>
-        </details>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <span id="ai-hint" class="flex-1"></span>
@@ -451,6 +468,7 @@ const state = {
   cleanProgress: 0,
   cleanPhase: '', // load (baixando o ffmpeg) | cut
   fillers: 'né, tipo, tipo assim, hum, hm, hmm, hã, ãh, ahn, ah, eh, uh, uhm, aham, então né', // lista de vícios (editável)
+  launched: false, // já escolheu Gravar ou Estúdio na tela de abertura
   studioStep: 1, // etapa do Estúdio: 1 Mídia, 2 Vícios, 3 Juntar e formatos, 4 Publicar
   aiKey: '',
   aiModel: '', // '' = automático (gemini-flash-latest)
@@ -2538,6 +2556,7 @@ function render(s) {
   const picked = s.mergeOrder.filter((k) => outs.some((o) => o.key === k));
   show($('merge-panel'), fin && step === 3);
   renderAi(s, fin && step === 4);
+  show($('launch'), !s.launched);
   show($('studio-tag'), fin);
   renderTranscript(s, fin, outs);
   $('btn-merge').disabled = s.mergeStatus === 'working' || picked.length < 2;
@@ -2737,7 +2756,7 @@ function renderTranscript(s, fin, outs) {
 
 function renderAi(s, on) {
   show($('ai-panel'), on);
-  if (!on) return;
+  show($('gemini-bar'), s.status === 'finalizado');
   if (document.activeElement !== $('ai-key') && $('ai-key').value !== s.aiKey) $('ai-key').value = s.aiKey;
   // Seletor de modelo: "Automático" + os modelos que a chave pode usar (ou o salvo, se a lista falhou).
   const models = s.aiModels.length ? s.aiModels : s.aiModel ? [{ id: s.aiModel, label: s.aiModel }] : [];
@@ -2747,6 +2766,7 @@ function renderAi(s, on) {
     : s.aiModelsStatus === 'loading' ? 'Buscando modelos…'
     : s.aiModelsStatus === 'error' ? 'Não consegui listar os modelos com esta chave.'
     : s.aiModels.length ? `${s.aiModels.length} modelos disponíveis.` : '';
+  if (!on) return;
   const hasText = s.tr.status === 'done' && s.tr.words.some((w) => !w.hes);
   const working = s.ai.status === 'working';
   $('btn-ai').disabled = working || !hasText;
@@ -2754,7 +2774,7 @@ function renderAi(s, on) {
   $('ai-hint').textContent = !hasText
     ? 'Transcreva o vídeo na etapa 2 (Vícios de linguagem) para gerar o título e a descrição.'
     : !s.aiKey
-      ? 'Cole sua chave do Gemini no botão "Chave do Gemini" para começar.'
+      ? 'Cole sua chave do Gemini no topo do Estúdio para começar.'
       : 'Usa a transcrição da etapa 2. Você pode editar o resultado antes de copiar.';
   show($('ai-result'), s.ai.status === 'done');
   if (s.ai.status === 'done' && $('ai-result').dataset.key !== s.ai.title + s.ai.description) {
@@ -3343,10 +3363,8 @@ function currentOutput() {
 async function onTranscribe() {
   if (state.tr.status === 'working') return;
   if (!state.aiKey) {
-    // A transcrição usa o Gemini: sem chave, leva até o campo da chave (etapa 4).
-    ui.toast('Cole sua chave do Gemini para transcrever.');
-    update({ studioStep: 4 });
-    $('ai-settings').open = true;
+    // A transcrição usa o Gemini: sem chave, leva até o campo da chave (topo do Estúdio).
+    ui.toast('Cole sua chave do Gemini no topo do Estúdio para transcrever.');
     $('ai-key').focus();
     return;
   }
@@ -3540,9 +3558,9 @@ $('ai-key').addEventListener('change', (e) => {
   loadAiModels();
 });
 $('ai-model').addEventListener('change', (e) => update({ aiModel: e.target.value }));
-// Busca a lista ao abrir os ajustes do Gemini (uma vez por chave).
-$('ai-settings').addEventListener('toggle', () => {
-  if ($('ai-settings').open && state.aiModelsStatus === 'idle') loadAiModels();
+// Busca a lista de modelos quando o Estúdio abre (uma vez por chave).
+subscribe((s) => {
+  if (s.status === 'finalizado' && s.aiKey && s.aiModelsStatus === 'idle') loadAiModels();
 });
 async function loadAiModels() {
   if (!state.aiKey || state.aiModelsStatus === 'loading') return;
@@ -3558,7 +3576,6 @@ async function loadAiModels() {
 $('btn-ai').addEventListener('click', async () => {
   if (state.ai.status === 'working') return;
   if (!state.aiKey) {
-    $('ai-settings').open = true;
     $('ai-key').focus();
     return;
   }
@@ -3619,12 +3636,20 @@ $('auto-switch').addEventListener('change', (e) => {
 });
 $('btn-new').addEventListener('click', newRecording);
 // Abrir o Estúdio sem gravar: desliga câmera e microfone e vai para a etapa Mídia.
-$('btn-studio').addEventListener('click', () => {
+function openStudio() {
   if (state.status !== 'configurando') return;
   releaseAll();
   downloaded = true; // nada gravado para perder
-  update({ fileName: fileName('mp4'), studioStep: 1, preview: '' });
+  update({ launched: true, fileName: fileName('mp4'), studioStep: 1, preview: '' });
   setStatus('finalizado');
+}
+$('btn-studio').addEventListener('click', openStudio);
+// Tela de abertura: Gravar pede câmera e microfone; Estúdio não pede nada.
+$('launch-studio').addEventListener('click', openStudio);
+$('launch-record').addEventListener('click', async () => {
+  update({ launched: true });
+  if (media.support.user) await acquireCamAndMic();
+  refreshDevices();
 });
 $('btn-pip').addEventListener('click', openMiniBar);
 $('btn-highlights').addEventListener('click', makeHighlights);
@@ -3770,9 +3795,7 @@ async function init() {
     console.error(e);
   }
 
-  // Já pede câmera e microfone ao abrir, para o preview mostrar a câmera de cara.
-  if (media.support.user) await acquireCamAndMic();
-  refreshDevices();
+  // Câmera e microfone só depois de escolher "Gravar" na tela de abertura.
 }
 
 init();

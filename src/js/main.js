@@ -505,10 +505,8 @@ function currentOutput() {
 async function onTranscribe() {
   if (state.tr.status === 'working') return;
   if (!state.aiKey) {
-    // A transcrição usa o Gemini: sem chave, leva até o campo da chave (etapa 4).
-    ui.toast('Cole sua chave do Gemini para transcrever.');
-    update({ studioStep: 4 });
-    $('ai-settings').open = true;
+    // A transcrição usa o Gemini: sem chave, leva até o campo da chave (topo do Estúdio).
+    ui.toast('Cole sua chave do Gemini no topo do Estúdio para transcrever.');
     $('ai-key').focus();
     return;
   }
@@ -702,9 +700,9 @@ $('ai-key').addEventListener('change', (e) => {
   loadAiModels();
 });
 $('ai-model').addEventListener('change', (e) => update({ aiModel: e.target.value }));
-// Busca a lista ao abrir os ajustes do Gemini (uma vez por chave).
-$('ai-settings').addEventListener('toggle', () => {
-  if ($('ai-settings').open && state.aiModelsStatus === 'idle') loadAiModels();
+// Busca a lista de modelos quando o Estúdio abre (uma vez por chave).
+subscribe((s) => {
+  if (s.status === 'finalizado' && s.aiKey && s.aiModelsStatus === 'idle') loadAiModels();
 });
 async function loadAiModels() {
   if (!state.aiKey || state.aiModelsStatus === 'loading') return;
@@ -720,7 +718,6 @@ async function loadAiModels() {
 $('btn-ai').addEventListener('click', async () => {
   if (state.ai.status === 'working') return;
   if (!state.aiKey) {
-    $('ai-settings').open = true;
     $('ai-key').focus();
     return;
   }
@@ -781,12 +778,20 @@ $('auto-switch').addEventListener('change', (e) => {
 });
 $('btn-new').addEventListener('click', newRecording);
 // Abrir o Estúdio sem gravar: desliga câmera e microfone e vai para a etapa Mídia.
-$('btn-studio').addEventListener('click', () => {
+function openStudio() {
   if (state.status !== 'configurando') return;
   releaseAll();
   downloaded = true; // nada gravado para perder
-  update({ fileName: fileName('mp4'), studioStep: 1, preview: '' });
+  update({ launched: true, fileName: fileName('mp4'), studioStep: 1, preview: '' });
   setStatus('finalizado');
+}
+$('btn-studio').addEventListener('click', openStudio);
+// Tela de abertura: Gravar pede câmera e microfone; Estúdio não pede nada.
+$('launch-studio').addEventListener('click', openStudio);
+$('launch-record').addEventListener('click', async () => {
+  update({ launched: true });
+  if (media.support.user) await acquireCamAndMic();
+  refreshDevices();
 });
 $('btn-pip').addEventListener('click', openMiniBar);
 $('btn-highlights').addEventListener('click', makeHighlights);
@@ -932,9 +937,7 @@ async function init() {
     console.error(e);
   }
 
-  // Já pede câmera e microfone ao abrir, para o preview mostrar a câmera de cara.
-  if (media.support.user) await acquireCamAndMic();
-  refreshDevices();
+  // Câmera e microfone só depois de escolher "Gravar" na tela de abertura.
 }
 
 init();

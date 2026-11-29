@@ -102,6 +102,8 @@ Os arquivos de fundo são lidos localmente e não saem da máquina.
 | RF33 | **Corte exato**: "Cortar" usa o ffmpeg.wasm (versão de uma thread, sem exigir COOP/COEP), carregado do CDN na primeira vez. Corta pelos tempos (trim/atrim + concat), recodificando em H.264/AAC, então o corte cai no ponto pedido e não depende de tocar o vídeo. Se o ffmpeg não carregar, avisa e usa o modo antigo (toca e grava). |
 | RF34 | **Onda de áudio na revisão** (wavesurfer.js + regiões): os trechos marcados para cortar aparecem como regiões vermelhas sobre a onda. Arrastar as bordas ajusta o tempo do trecho; arrastar num ponto vazio cria um corte manual, que aparece como **[corte]** no texto (clicar nele remove); clicar numa região toca o trecho; clicar na onda leva o player àquele ponto. Regiões e seleção no texto ficam sempre iguais. |
 | RF35 | **Tempos alinhados ao áudio**: os tempos do Gemini servem só de guia. O app limpa os tempos de cada bloco (ordem, limites, escala) e realinha as palavras com os trechos de fala medidos no áudio: cada palavra vai para o trecho de voz mais próximo (sem voltar na ordem) e, dentro do trecho, as palavras dividem o tempo pelo tamanho; por fim cada borda vai para o ponto mais baixo de volume a até 80 ms. |
+| RF36 | **Tela de abertura**: ao abrir, o app mostra duas opções, **Gravar** e **Estúdio**. Câmera e microfone só são pedidos ao escolher Gravar; Estúdio abre direto na etapa 1. |
+| RF37 | **Gemini no topo do Estúdio**: chave e modelo ficam numa barra sempre visível acima das etapas (com link para criar a chave), usada pela transcrição e pelo título/descrição. |
 | RF13 | **Nova gravação** descarta o vídeo e volta à escolha de layout. |
 
 ## 6. Requisitos não funcionais
