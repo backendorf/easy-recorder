@@ -20,8 +20,10 @@ const round = (r) => ({ ...r, x: Math.round(r.x), y: Math.round(r.y), w: Math.ro
 
 export function computeLayout(
   id,
-  { width: W, height: H, framed, corner = 'br', size = 'md', shape = 'circle', screenAspect = 16 / 9, splitRatio = 0.7 },
+  { width: W, height: H, framed, corner = 'br', size = 'md', shape = 'circle', screenAspect = 16 / 9, splitRatio = 0.7, swap = false },
 ) {
+  // swap: inverte a ordem de tela e câmera ("Trocar sozinho" alterna a cada volta aos dois containers).
+  if (swap && id === 'bubble') corner = corner.includes('l') ? corner.replace('l', 'r') : corner.replace('r', 'l');
   const u = H / 720; // unidade: 1 px em 720p
   const pad = framed ? 48 * u : 0;
   const radius = framed ? 16 * u : 0;
@@ -66,9 +68,12 @@ export function computeLayout(
       const x0 = a.x + (a.w - (sw + gap + cw)) / 2;
       const y0 = a.y + (a.h - h) / 2;
       const r = Math.max(radius, 12 * u); // cantos arredondados sempre, para os dois cards combinarem
+      // Normal: tela à esquerda, câmera à direita; com swap, câmera à esquerda.
+      const sx = swap ? x0 + cw + gap : x0;
+      const cx = swap ? x0 : x0 + sw + gap;
       return {
-        screen: round({ x: x0, y: y0, w: sw, h, radius: r }),
-        cam: round({ x: x0 + sw + gap, y: y0, w: cw, h, radius: r, shape: 'rect' }),
+        screen: round({ x: sx, y: y0, w: sw, h, radius: r }),
+        cam: round({ x: cx, y: y0, w: cw, h, radius: r, shape: 'rect' }),
       };
     }
 
@@ -78,7 +83,8 @@ export function computeLayout(
 }
 
 // Versão vertical (9:16) para celular: empilha tela em cima e câmera embaixo, tudo centralizado.
-export function computeVerticalLayout(id, { width: W, height: H, shape = 'circle', screenAspect = 16 / 9 }) {
+// Com swap, a câmera vai para cima e a tela para baixo.
+export function computeVerticalLayout(id, { width: W, height: H, shape = 'circle', screenAspect = 16 / 9, swap = false }) {
   const pad = W * 0.06;
   const gap = W * 0.04;
   const radius = W * 0.03;
@@ -101,11 +107,13 @@ export function computeVerticalLayout(id, { width: W, height: H, shape = 'circle
       const total = screenH + gap + d;
       const y0 = area.y + (area.h - total) / 2;
       const cx = area.x + (area.w - d) / 2;
+      const sy = swap ? y0 + d + gap : y0;
+      const cy = swap ? y0 : y0 + screenH + gap;
       const cam =
         shape === 'square'
-          ? { x: cx, y: y0 + screenH + gap, w: d, h: d, radius: d * 0.18, shape: 'rect' }
-          : { x: cx, y: y0 + screenH + gap, w: d, h: d, radius: d / 2, shape: 'circle' };
-      return { screen: round({ x: area.x, y: y0, w: area.w, h: screenH, radius }), cam: round(cam) };
+          ? { x: cx, y: cy, w: d, h: d, radius: d * 0.18, shape: 'rect' }
+          : { x: cx, y: cy, w: d, h: d, radius: d / 2, shape: 'circle' };
+      return { screen: round({ x: area.x, y: sy, w: area.w, h: screenH, radius }), cam: round(cam) };
     }
 
     case 'split': {
@@ -113,9 +121,11 @@ export function computeVerticalLayout(id, { width: W, height: H, shape = 'circle
       const camH = Math.min(area.w * 1.1, area.h - screenH - gap, camMax);
       const total = screenH + gap + camH;
       const y0 = area.y + (area.h - total) / 2;
+      const sy = swap ? y0 + camH + gap : y0;
+      const cy = swap ? y0 : y0 + screenH + gap;
       return {
-        screen: round({ x: area.x, y: y0, w: area.w, h: screenH, radius }),
-        cam: round({ x: area.x, y: y0 + screenH + gap, w: area.w, h: camH, radius, shape: 'rect' }),
+        screen: round({ x: area.x, y: sy, w: area.w, h: screenH, radius }),
+        cam: round({ x: area.x, y: cy, w: area.w, h: camH, radius, shape: 'rect' }),
       };
     }
 
