@@ -48,7 +48,7 @@ screen-recorder/
 - **Formato**: sempre MP4 (H.264 High + AAC), escolhendo o primeiro perfil suportado via `MediaRecorder.isTypeSupported`. Sem MP4, o Gravar fica desativado com aviso.
 - **Pausa** (RF08, CA04): `recorder.pause()/resume()`; o cronômetro soma só os intervalos ativos.
 - **Fim pelo navegador** (RF09, CA05): ouvir `ended` na trilha de vídeo da tela.
-- **Liberação** (RNF05): `track.stop()` em todas as trilhas e `URL.revokeObjectURL` nos blobs ao descartar.
+- **Liberação** (RNF05): ao parar, `track.stop()` nas trilhas de câmera e microfone; a trilha da tela fica viva para a próxima gravação e só para pelo botão de tela do dock ou pelo `ended` do navegador. `URL.revokeObjectURL` nos blobs ao descartar.
 - **Fundo** (`background.js`): `URL.createObjectURL(file)`; imagem via `<img>`, vídeo via `<video muted loop playsinline>`. Desenho em modo *cover*. Erro de carga mantém o fundo anterior (CA14).
 
 - **Versão vertical** (RF15): um segundo `Compositor` desenha num canvas 1080×1920 com `computeVerticalLayout`, só durante a gravação, e um segundo `Recorder` grava esse canvas com uma cópia (`clone()`) da trilha de áudio mixada. Pausar, retomar e parar agem nos dois. Gravar em paralelo é a única forma de manter o layout certo, porque depois de gravado só existe o vídeo já montado. O custo é mais processamento durante a gravação.

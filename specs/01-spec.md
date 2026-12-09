@@ -114,7 +114,7 @@ Os arquivos de fundo são lidos localmente e não saem da máquina.
 | RNF02 | Funciona nas versões atuais de Chrome, Edge e Safari no desktop (navegadores que gravam MP4). Em navegadores sem MP4 (ex.: Firefox), o app avisa e desativa o Gravar. |
 | RNF03 | Nada sai da máquina do usuário; o vídeo fica na memória do navegador até ser baixado. |
 | RNF04 | Qualidade sempre máxima: o vídeo sai na resolução nativa da fonte principal (tela, ou câmera no layout "Só câmera"), limitada a 4K, a 30 fps e com bitrate alto. Sem seletor de qualidade. |
-| RNF05 | Ao terminar ou descartar, câmera, microfone e compartilhamento são desligados (a luz da câmera apaga). |
+| RNF05 | Ao terminar ou descartar, câmera e microfone são desligados (a luz da câmera apaga). O compartilhamento de tela continua ativo entre gravações na mesma sessão da página, para não pedir a tela de novo; ele só é encerrado pelo botão de tela do dock (que aparece também fora da gravação enquanto houver tela compartilhada), pela barra do navegador ou ao fechar/recarregar a página. |
 | RNF07 | Transições suaves (~300 ms) ao trocar layout, formato, borda, canto, tamanho, proporção e fundo, no preview (e no vídeo, se ocorrerem durante a gravação). A interface também anima entradas e saídas de forma sutil e respeita "reduzir movimento" do sistema. |
 | RNF06 | Layout responsivo e utilizável por teclado; textos em português. |
 
@@ -154,6 +154,7 @@ Os arquivos de fundo são lidos localmente e não saem da máquina.
 - **CA32** Dado "Trocar sozinho" ligado e a tela inteira compartilhada, quando começo a gravar nesta aba, então o vídeo mostra só a câmera; quando vou para outra aba ou app, o vídeo passa para tela + câmera em ~0,3 s; quando volto, retorna para só câmera.
 - **CA32b** Dado "Trocar sozinho" ligado e o layout lado a lado, quando saio da aba pela primeira vez, então a tela fica à esquerda e a câmera à direita; quando volto e saio de novo, então a câmera fica à esquerda e a tela à direita; na terceira saída, volta a tela à esquerda.
 - **CA33** Dado o Chrome, quando começo a gravar e vou para outro app, então a minibar continua visível por cima; Pausar/Retomar e Parar nela funcionam e o cronômetro acompanha.
+- **CA34** Dado que gravei com a tela compartilhada, quando paro a gravação, então a luz da câmera apaga mas a tela continua compartilhada; quando clico em Nova gravação e em Gravar, então a gravação começa sem pedir a tela de novo. Quando clico no botão de tela do dock (ou em Parar na barra do navegador), então o compartilhamento termina e a próxima gravação volta a pedir a tela.
 - **CA12** Dado o fundo "Imagem" e um arquivo PNG escolhido, então o preview e o vídeo final mostram a imagem em volta da tela e da câmera.
 - **CA13** Dado o fundo "Vídeo", então o vídeo de fundo roda em loop, sem som, durante toda a gravação.
 - **CA14** Dado um arquivo de fundo inválido, então o app avisa e mantém o fundo anterior.

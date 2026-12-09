@@ -208,13 +208,11 @@ function disableMic() {
   streams.mic = null;
 }
 
-function releaseAll() {
-  media.stopStream(streams.screen);
-  streams.screen = null;
-  attach(vScreen, null);
+// Solta câmera e microfone (a luz da câmera apaga). A tela compartilhada fica ativa para a
+// próxima gravação: só é solta quando você para pelo botão do dock ou pela barra do navegador.
+function releaseCamAndMic() {
   disableCamera();
   disableMic();
-  update({ hasScreen: false });
 }
 
 async function refreshDevices() {
@@ -391,7 +389,7 @@ async function stopRecording() {
   screenReturnLayout = null;
   update({ autoCam: false });
   closePip();
-  releaseAll(); // RNF05: luz da câmera apaga
+  releaseCamAndMic(); // RNF05: luz da câmera apaga; a tela continua compartilhada
   const name = fileName(r.extension);
   lastBlob = blob;
   lastBlobV = blobV;
@@ -781,10 +779,10 @@ $('auto-switch').addEventListener('change', (e) => {
   applyAutoSwitch();
 });
 $('btn-new').addEventListener('click', newRecording);
-// Abrir o Estúdio sem gravar: desliga câmera e microfone e vai para a etapa Mídia.
+// Abrir o Estúdio sem gravar: desliga câmera e microfone (a tela, se compartilhada, fica) e vai para a etapa Mídia.
 function openStudio() {
   if (state.status !== 'configurando') return;
-  releaseAll();
+  releaseCamAndMic();
   downloaded = true; // nada gravado para perder
   update({ launched: true, fileName: fileName('mp4'), studioStep: 1, preview: '' });
   setStatus('finalizado');

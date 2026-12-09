@@ -17,7 +17,8 @@ export function render(s) {
   // Layouts ficam disponíveis também durante a gravação; ajustes só antes de gravar.
   for (const id of ['layouts', 'sep-layouts']) show($(id), setup || live);
   for (const id of ['sep-settings', 'btn-settings']) show($(id), setup);
-  show($('btn-screen'), live);
+  // Gravando: liga e desliga a tela. Fora da gravação, aparece só para parar uma tela que ficou compartilhada.
+  show($('btn-screen'), live || ((setup || st === 'finalizado') && s.hasScreen));
   show($('btn-pip'), live && pipSupported && !s.pipOpen);
   // Selo discreto quando o vídeo está só com a câmera por estar nesta aba.
   show($('auto-badge'), live && s.autoCam && s.layout !== 'cam');
