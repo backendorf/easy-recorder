@@ -28,6 +28,7 @@ export const state = {
   vertical: true,
   pipOpen: false,
   autoCam: false, // true = gravando nesta aba com "Trocar sozinho": vídeo só com a câmera
+  autoSwap: false, // "Trocar sozinho": inverte a ordem de tela e câmera; alterna a cada volta para só a câmera
   autoSwitch: true, // câmera nesta aba, tela fora dela
   blobUrlV: null,
   fileNameV: '',

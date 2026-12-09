@@ -37,6 +37,7 @@ let downloaded = false;
 const sceneFor = () => ({
   // "Trocar sozinho": nesta aba grava só a câmera; fora dela, o layout escolhido.
   layout: state.autoCam ? 'cam' : state.layout,
+  swap: state.autoSwitch && state.autoSwap, // alterna a ordem de tela e câmera a cada volta
   corner: state.bubbleCorner,
   size: state.bubbleSize,
   shape: state.camShape,
@@ -252,7 +253,7 @@ function applyAutoSwitch() {
   autoTimer = setTimeout(() => {
     const live = ['contagem', 'gravando', 'pausado'].includes(state.status);
     if (!live || !state.autoSwitch) {
-      if (state.autoCam) update({ autoCam: false });
+      if (state.autoCam || state.autoSwap) update({ autoCam: false, autoSwap: false });
       return;
     }
     // Clicar na minibar flutuante não conta como sair da aba.
@@ -260,7 +261,9 @@ function applyAutoSwitch() {
     const away = document.hidden || (!pageFocused && !pipFocused);
     const autoCam = !away;
     if (autoCam && !streams.cam) enableCamera();
-    if (state.autoCam !== autoCam) update({ autoCam });
+    // Cada vez que entra em "só câmera", a próxima saída para os dois containers vem com a ordem
+    // invertida em relação à anterior. A troca acontece enquanto só a câmera aparece, então não se vê.
+    if (state.autoCam !== autoCam) update(autoCam ? { autoCam, autoSwap: !state.autoSwap } : { autoCam });
   }, 250);
 }
 // Foco da página: só conta como "saiu" depois de um blur de verdade. Ao fechar o seletor de tela
@@ -292,6 +295,7 @@ async function onRecord() {
 
   // "Trocar sozinho": já na contagem fica só a câmera, para o vídeo começar sem a tela.
   pageFocused = true; // você acabou de clicar em Gravar aqui
+  update({ autoSwap: false }); // a primeira saída sempre na ordem normal
   if (state.autoSwitch && !document.hidden) update({ autoCam: true });
   setStatus('contagem');
   if (!(await countdown())) return closePip();

@@ -93,7 +93,7 @@ export class Compositor {
     const v = s.screenVideo;
     const screenAspect = isReady(v) ? v.videoWidth / v.videoHeight : 16 / 9;
     const L = this.layoutFn(s.layout, {
-      width: W, height: H, framed, corner: s.corner, size: s.size, shape: s.shape, screenAspect, splitRatio: s.splitRatio,
+      width: W, height: H, framed, corner: s.corner, size: s.size, shape: s.shape, screenAspect, splitRatio: s.splitRatio, swap: s.swap,
     });
 
     // Tempo desde o último quadro → fator de suavização.

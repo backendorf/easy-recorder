@@ -34,6 +34,7 @@
 | T28 ✅ | Alinhar palavras aos trechos de fala (`alignWords`, `sanitizeTimes`), blocos de 15 s (depois 40 s, com Flash como padrão, para o texto sair mais preciso) | RF35 | Teste sintético: erro de ±0,4 s volta a ≤ 40 ms |
 | T29 ✅ | Tela de abertura Gravar/Estúdio | RF36 | Câmera só é pedida ao escolher Gravar |
 | T30 ✅ | Barra do Gemini no topo do Estúdio | RF37 | Chave e modelo visíveis em todas as etapas |
+| T31 ✅ | "Trocar sozinho" alterna a ordem de tela e câmera a cada saída (`swap` em `layouts.js`) | RF21, CA32b | `node tests/layouts.test.mjs` passa |
 | T18 | Remoção de silêncios | 9.1 | Adiada |
 
 Ordem sugerida: T01 → T02 → T03 → T04 → T05 → T07 → T06 → T08 → T09 → T10 → T11 → T12.
